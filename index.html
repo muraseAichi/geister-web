@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#0a4a63" />
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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" />
@@ -48,7 +48,8 @@
     --safe-left:env(safe-area-inset-left,0px);
     --safe-right:env(safe-area-inset-right,0px);
   }
-  *{box-sizing:border-box}
+  /* touch-action:manipulation でダブルタップズームを無効化（スクロールは維持） */
+  *{box-sizing:border-box; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
   html{-webkit-text-size-adjust:100%; height:100%}
   body{
     margin:0; color:var(--ink);
@@ -2192,6 +2193,44 @@ function init(){
   });
 }
 init();
+
+/* ダブルタップズーム防止（iOS Safari / WebView 向けの保険）。
+   touch-action:manipulation と viewport 指定で大半は止まるが、それでも
+   ズームする環境向けに、短時間の2回目のタップは既定動作（ズーム）を
+   止めたうえで click を手動で届けるので、駒の選択→移動のような
+   素早い連続タップはそのまま効く。スクロール（指の移動）は対象外。 */
+(function(){
+  var lastTapEnd = 0, startX = 0, startY = 0, moved = false;
+  document.addEventListener("touchstart", function(e){
+    if(e.touches.length === 1){
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY; moved = false;
+    } else {
+      moved = true;
+    }
+  }, { passive:true });
+  document.addEventListener("touchmove", function(e){
+    if(e.touches.length === 1 &&
+       (Math.abs(e.touches[0].clientX - startX) > 12 ||
+        Math.abs(e.touches[0].clientY - startY) > 12)) moved = true;
+  }, { passive:true });
+  document.addEventListener("touchend", function(e){
+    if(moved || e.touches.length > 0 || e.changedTouches.length !== 1) return;
+    var t = e.changedTouches[0], now = Date.now();
+    var isSecondTap = now - lastTapEnd < 400;
+    lastTapEnd = now;
+    if(!isSecondTap) return;
+    var target = e.target;
+    if(target && target.closest && target.closest("input, textarea, select")) return;
+    e.preventDefault();
+    if(target && target.dispatchEvent){
+      target.dispatchEvent(new MouseEvent("click", {
+        bubbles:true, cancelable:true, view:window,
+        clientX:t.clientX, clientY:t.clientY
+      }));
+    }
+  }, { passive:false });
+  document.addEventListener("dblclick", function(e){ e.preventDefault(); }, { passive:false });
+})();
 
 /* デバッグ・動作確認用フック */
 window.__geister = {
