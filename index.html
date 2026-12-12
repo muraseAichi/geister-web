@@ -1,0 +1,2004 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ガイスター 公開版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#e7eef2; --bg2:#d9e6ec; --panel:#ffffff; --panel2:#f2f7f9;
+    --ink:#15242f; --muted:#5a7182; --line:#c8d8e0;
+    --teal:#0d7a85; --teal-deep:#0a4a63; --amber:#e39a2d; --amber-ink:#7a4d05;
+    --good:#2f7fe0; --bad:#df4356; --unknown:#8fa5b3;
+    --board-frame:#24506a; --tile-a:#e3edf2; --tile-b:#c9dbe5;
+    --setup-zone:rgba(227,154,45,.20); --legal:rgba(13,122,133,.55);
+    --shadow:0 14px 34px rgba(16,48,66,.16);
+    --danger:#c62f42;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a141d; --bg2:#0e1e2a; --panel:#13242f; --panel2:#0f1f2a;
+      --ink:#e9f2f6; --muted:#9db4c2; --line:#274354;
+      --teal:#2bb3c0; --teal-deep:#0d5a74; --amber:#f0b04a; --amber-ink:#f5c877;
+      --good:#5ea8f2; --bad:#f0687c; --unknown:#7e97a8;
+      --board-frame:#0c2a3d; --tile-a:#1e3547; --tile-b:#162b3b;
+      --setup-zone:rgba(240,176,74,.16); --legal:rgba(43,179,192,.65);
+      --shadow:0 16px 38px rgba(0,0,0,.45);
+      --danger:#f0687c;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+    background:
+      radial-gradient(560px 380px at 88% -60px, var(--bg2), transparent 70%),
+      var(--bg);
+    min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  h1,h2,h3,.maru{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif}
+  button{font:inherit; cursor:pointer; min-height:40px}
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
+  .app{max-width:1120px; margin:0 auto; padding:20px 16px 48px}
+  [hidden]{display:none !important}
+
+  /* ---------- home ---------- */
+  .hero{display:grid; grid-template-columns:1.25fr .75fr; gap:12px; align-items:center; padding:14px 4px 6px}
+  .hero h1{font-size:clamp(27px,5.2vw,44px); line-height:1.28; margin:0 0 10px; font-weight:900; letter-spacing:.01em}
+  .hero h1 .b{color:var(--good)} .hero h1 .r{color:var(--bad)}
+  .hero p{margin:0; color:var(--muted); font-size:15.5px; line-height:1.75; max-width:34em}
+  .hero-ghosts{display:flex; justify-content:center; align-items:flex-end; gap:2px}
+  .hero-ghosts svg{width:31%; max-width:118px; height:auto; filter:drop-shadow(0 10px 14px rgba(16,48,66,.22))}
+  .hero-ghosts .mid{width:38%; max-width:146px; margin-bottom:16px}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .bob{animation:bob 3.2s ease-in-out infinite}
+  .bob2{animation:bob 3.8s ease-in-out .5s infinite}
+  .bob3{animation:bob 3.5s ease-in-out 1s infinite}
+
+  .modes{display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:14px; margin-top:22px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:20px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px}
+  .card h2{margin:0; font-size:20px; font-weight:900; display:flex; align-items:center; gap:9px}
+  .card h2 svg{width:24px; height:24px; flex:none}
+  .card p{margin:0; color:var(--muted); font-size:13.5px; line-height:1.7}
+  .card.online{
+    background:linear-gradient(150deg, var(--teal-deep), #0b6e7d 62%, #0d8a8a);
+    color:#f2fbfd; border:none; position:relative; overflow:hidden;
+  }
+  .card.online::after{content:""; position:absolute; right:-70px; top:-70px; width:210px; height:210px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.16); box-shadow:0 0 0 26px rgba(255,255,255,.05), 0 0 0 56px rgba(255,255,255,.04); pointer-events:none}
+  .card.online p{color:#cfeef2}
+  .card .spacer{flex:1}
+  .name-row{display:flex; flex-direction:column; gap:6px; position:relative; z-index:1}
+  .name-row label{font-size:12.5px; font-weight:700}
+  .name-row input, .code-input{
+    font:inherit; font-size:16px; padding:11px 13px; border-radius:12px;
+    border:1.5px solid var(--line); background:var(--panel2); color:var(--ink); width:100%; min-height:46px;
+  }
+  .card.online .name-row input{background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.4); color:#fff}
+  .card.online .name-row input::placeholder{color:#bfe3ea}
+  .fine{font-size:11.5px !important; line-height:1.6 !important; opacity:.85}
+
+  .btn{
+    appearance:none; border:none; border-radius:14px; padding:13px 20px;
+    font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:16.5px;
+    display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    transition:transform .08s ease, filter .15s ease; position:relative; z-index:1;
+  }
+  .btn:active{transform:translateY(1px) scale(.99)}
+  .btn:disabled{opacity:.45; cursor:not-allowed}
+  .btn-primary{background:var(--amber); color:#3a2603; box-shadow:0 8px 20px rgba(227,154,45,.35)}
+  .btn-primary:hover:not(:disabled){filter:brightness(1.06)}
+  .btn-teal{background:var(--teal); color:#fff}
+  .btn-ghost{background:transparent; color:var(--ink); border:1.5px solid var(--line)}
+  .btn-soft{background:var(--panel2); color:var(--ink); border:1.5px solid var(--line)}
+  .btn-danger{background:transparent; color:var(--danger); border:1.5px solid var(--danger)}
+  .btn-sm{padding:9px 15px; font-size:14px; border-radius:11px; min-height:40px}
+  .btn svg{width:20px; height:20px; flex:none}
+
+  .seg{display:flex; background:var(--panel2); border:1.5px solid var(--line); border-radius:13px; padding:4px; gap:4px}
+  .seg button{flex:1; border:none; background:transparent; color:var(--muted); border-radius:9px; font-weight:700; font-size:14.5px; padding:9px 4px; min-height:40px}
+  .seg button[aria-pressed="true"]{background:var(--teal); color:#fff; box-shadow:0 4px 12px rgba(13,122,133,.3)}
+
+  .rules{margin-top:26px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:22px; box-shadow:var(--shadow)}
+  .rules h2{margin:0 0 4px; font-size:19px; font-weight:900}
+  .rules .lead{color:var(--muted); font-size:13.5px; margin:0 0 16px; line-height:1.7}
+  .win-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  .win{border:1.5px solid var(--line); border-radius:15px; padding:15px; background:var(--panel2)}
+  .win .n{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:13px; color:var(--teal); letter-spacing:.08em}
+  .win h3{margin:5px 0 6px; font-size:15.5px}
+  .win p{margin:0; font-size:13px; color:var(--muted); line-height:1.7}
+  .win svg{width:40px; height:40px; float:right; margin-left:8px}
+  .rules ul{margin:16px 0 0; padding-left:1.25em; color:var(--muted); font-size:13.5px; line-height:1.9}
+
+  /* ---------- search / code ---------- */
+  .center-col{max-width:560px; margin:0 auto; text-align:center; padding-top:18px}
+  .radar{position:relative; width:230px; height:230px; margin:8px auto 6px}
+  .radar .ring{position:absolute; inset:0; border-radius:50%; border:2px solid var(--line)}
+  .radar .ring.r2{inset:36px} .radar .ring.r3{inset:72px}
+  .radar .sweep{position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(from 0deg, rgba(13,122,133,.34), transparent 24%);
+    animation:spin 2.6s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .radar .center-ghost{position:absolute; inset:0; display:flex; align-items:center; justify-content:center}
+  .radar .center-ghost svg{width:84px; height:84px}
+  .radar .blip{position:absolute; width:11px; height:11px; border-radius:50%; background:var(--amber);
+    box-shadow:0 0 0 0 rgba(227,154,45,.5); animation:blip 2.6s ease-out infinite}
+  @keyframes blip{0%{box-shadow:0 0 0 0 rgba(227,154,45,.55); opacity:1}70%{box-shadow:0 0 0 16px rgba(227,154,45,0)}100%{opacity:.25}}
+  .search-status{font-family:"Zen Maru Gothic",sans-serif; font-size:23px; font-weight:900; margin:12px 0 6px}
+  .search-sub{color:var(--muted); font-size:14px; line-height:1.75; margin:0}
+  .search-timer{font-variant-numeric:tabular-nums; font-weight:700; color:var(--teal); font-size:15px; margin-top:10px}
+  .tip{margin:22px auto 0; max-width:440px; background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:14px 18px; font-size:13.5px; color:var(--muted); line-height:1.75; box-shadow:var(--shadow)}
+  .tip b{color:var(--ink)}
+  .btn-row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:22px}
+  .dots::after{content:""; animation:dots 1.4s steps(4) infinite}
+  @keyframes dots{0%{content:""}25%{content:"・"}50%{content:"・・"}75%{content:"・・・"}}
+
+  .code-card{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:24px; box-shadow:var(--shadow); text-align:left; margin-top:16px}
+  .code-card h2{margin:0 0 8px; font-size:18px; font-weight:900}
+  .code-card p{color:var(--muted); font-size:13.5px; line-height:1.75; margin:0 0 14px}
+  .my-code{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .my-code .code{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:34px; font-weight:700; letter-spacing:.22em;
+    background:var(--panel2); border:1.5px dashed var(--teal); border-radius:14px; padding:8px 16px 8px 22px}
+  .join-row{display:flex; gap:10px}
+  .join-row .code-input{flex:1; text-transform:uppercase; letter-spacing:.2em; font-family:ui-monospace,Menlo,monospace; font-weight:700; text-align:center}
+  .invite-box{border:2px solid var(--amber); background:var(--panel2); border-radius:16px; padding:16px; margin-top:16px; text-align:center}
+  .invite-box p{margin:0 0 12px; color:var(--ink); font-weight:700}
+
+  /* ---------- game ---------- */
+  .game-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px}
+  .game-top .mode-label{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:17px}
+  .vs{color:var(--muted); font-size:13.5px; font-weight:700}
+  .turn-badge{margin-left:auto; font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:14px;
+    padding:8px 16px; border-radius:999px; background:var(--panel); border:1.5px solid var(--line)}
+  .turn-badge.mine{background:var(--teal); color:#fff; border-color:var(--teal)}
+  .turn-badge.over{background:var(--amber); color:#3a2603; border-color:var(--amber)}
+  .icon-btn{width:42px; height:42px; border-radius:12px; border:1.5px solid var(--line); background:var(--panel);
+    display:inline-flex; align-items:center; justify-content:center; color:var(--ink); padding:0}
+  .icon-btn svg{width:21px; height:21px}
+  .status-bar{background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:13px 18px;
+    font-size:15px; font-weight:700; line-height:1.6; box-shadow:var(--shadow); margin-bottom:14px; min-height:52px;
+    display:flex; align-items:center; gap:10px}
+  .status-bar .pulse{width:10px; height:10px; border-radius:50%; background:var(--teal); flex:none; animation:blip 1.6s ease-out infinite}
+  .game-layout{display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:16px; align-items:start}
+  .board-wrap{display:flex; flex-direction:column; align-items:center; gap:10px}
+  .player-strip{width:min(100%,580px); display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px}
+  .player-strip .who{display:flex; align-items:center; gap:8px}
+  .player-strip .dot{width:12px; height:12px; border-radius:50%; background:var(--unknown); flex:none}
+  .player-strip.active .dot{background:var(--teal); box-shadow:0 0 0 4px rgba(13,122,133,.22)}
+  .player-strip .counts{margin-left:auto; color:var(--muted); font-size:12.5px; font-weight:500; text-align:right}
+  .board{
+    width:min(100%,580px); aspect-ratio:1; display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
+    gap:5px; padding:12px; border-radius:22px; background:var(--board-frame);
+    box-shadow:var(--shadow), inset 0 2px 0 rgba(255,255,255,.14);
+  }
+  .cell{
+    border:none; border-radius:12px; padding:0; position:relative; min-height:0;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--tile-a); transition:filter .12s ease;
+  }
+  .cell.alt{background:var(--tile-b)}
+  .cell.setup-zone{box-shadow:inset 0 0 0 2.5px var(--amber)}
+  .cell.exit-mine::before,.cell.exit-opp::before{
+    content:"出口"; position:absolute; top:4px; left:0; right:0; text-align:center;
+    font-size:10.5px; font-weight:900; letter-spacing:.14em; pointer-events:none;
+  }
+  .cell.exit-mine::before{color:var(--amber-ink)}
+  .cell.exit-mine{box-shadow:inset 0 0 0 2.5px var(--amber)}
+  .cell.exit-opp::before{color:var(--muted); opacity:.75}
+  .cell.exit-opp{box-shadow:inset 0 0 0 2px var(--line)}
+  .cell.last-from{filter:brightness(1.1) saturate(1.25)}
+  .cell.last-to{box-shadow:inset 0 0 0 3px var(--teal)}
+  .cell.legal{cursor:pointer}
+  .cell.legal::after{content:""; position:absolute; width:26%; height:26%; border-radius:50%;
+    background:var(--legal); pointer-events:none}
+  .cell.capture-target{cursor:pointer; box-shadow:inset 0 0 0 3.5px var(--amber)}
+  .cell.selectable{cursor:pointer}
+  .cell.selectable:hover{filter:brightness(1.07)}
+  .ghost{width:82%; height:82%; pointer-events:none; transition:transform .15s ease; position:relative; z-index:1}
+  .ghost svg{width:100%; height:100%; display:block; filter:drop-shadow(0 4px 5px rgba(10,30,42,.28))}
+  .cell.selected .ghost{transform:translateY(-7%) scale(1.1)}
+  .cell.selected{box-shadow:inset 0 0 0 3.5px var(--amber); filter:brightness(1.08)}
+  .ghost .base{position:absolute; left:16%; right:16%; bottom:2%; height:9%; border-radius:50%; background:rgba(10,30,42,.20)}
+  .ghost.mine .base{background:var(--amber); opacity:.85}
+  .coord-note{color:var(--muted); font-size:12px}
+
+  .side{display:flex; flex-direction:column; gap:14px}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:17px; box-shadow:var(--shadow)}
+  .panel h3{margin:0 0 10px; font-size:15px; font-weight:900}
+  .panel p{margin:0; color:var(--muted); font-size:13px; line-height:1.75}
+  .preset-row{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0}
+  .chip{border:1.5px solid var(--line); background:var(--panel2); color:var(--ink); border-radius:999px;
+    padding:8px 15px; font-weight:700; font-size:13.5px; min-height:40px}
+  .chip:hover{border-color:var(--teal)}
+  .tray{display:flex; align-items:center; gap:8px; min-height:44px}
+  .tray + .tray{border-top:1px dashed var(--line); margin-top:6px; padding-top:10px}
+  .tray .tray-label{font-size:12px; font-weight:700; color:var(--muted); width:86px; flex:none; line-height:1.45}
+  .tray .minis{display:flex; gap:3px; flex-wrap:wrap}
+  .tray .mini{width:34px; height:34px}
+  .tray .mini svg{width:100%; height:100%}
+  .tray .none{color:var(--muted); font-size:12.5px}
+  .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); font-weight:700}
+  .legend span{display:inline-flex; align-items:center; gap:6px}
+  .legend svg{width:22px; height:22px}
+  .actions{display:flex; flex-direction:column; gap:9px}
+  .actions .row{display:flex; gap:9px}
+  .actions .row .btn{flex:1}
+  .log{list-style:none; margin:0; padding:0; font-size:13px; line-height:1.5; max-height:190px; overflow:auto}
+  .log li{padding:6px 2px; border-bottom:1px dashed var(--line); color:var(--muted)}
+  .log li:last-child{border-bottom:none}
+  .log li b{color:var(--ink)}
+  .warn-box{border:2px solid var(--amber); border-radius:15px; padding:14px; background:var(--panel2)}
+  .warn-box p{color:var(--ink); font-weight:700; margin-bottom:11px}
+
+  /* ---------- modal / toast ---------- */
+  .modal-back{position:fixed; inset:0; background:rgba(6,20,28,.55); display:flex; align-items:center; justify-content:center;
+    padding:20px; z-index:50; backdrop-filter:blur(3px)}
+  .modal{background:var(--panel); border-radius:24px; padding:30px 26px 24px; max-width:400px; width:100%; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .modal .big-ghost{width:104px; height:104px; margin:0 auto 6px}
+  .modal h2{margin:4px 0 8px; font-size:27px; font-weight:900}
+  .modal p{margin:0 0 20px; color:var(--muted); line-height:1.75; font-size:14.5px}
+  .modal .btn-row{margin-top:0}
+  .toast{position:fixed; left:50%; transform:translateX(-50%) translateY(16px); z-index:60;
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:var(--ink); color:var(--bg); font-weight:700; font-size:14px;
+    padding:12px 20px; border-radius:999px; box-shadow:0 12px 30px rgba(0,0,0,.3);
+    opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease; max-width:min(92vw,520px); text-align:center}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:920px){
+    .modes{grid-template-columns:1fr}
+    .game-layout{grid-template-columns:1fr}
+    .side{max-width:580px; width:100%; margin:0 auto}
+  }
+  @media (max-width:640px){
+    .app{padding:14px 12px 40px}
+    .hero{grid-template-columns:1fr; text-align:left; padding-top:6px}
+    .hero-ghosts{order:-1; justify-content:flex-start; padding-left:6px}
+    .hero-ghosts svg{width:64px} .hero-ghosts .mid{width:82px; margin-bottom:10px}
+    .win-grid{grid-template-columns:1fr}
+    .board{gap:4px; padding:8px; border-radius:18px}
+    .cell{border-radius:9px}
+    .cell.exit-mine::before,.cell.exit-opp::before{font-size:9px; top:2px}
+    .turn-badge{margin-left:auto; padding:7px 12px; font-size:13px}
+    .game-top{gap:7px}
+    .game-top .mode-label{font-size:15px}
+    .game-top .vs{display:none}
+    .join-row{flex-direction:column}
+    .join-row .btn{width:100%}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bob,.bob2,.bob3,.radar .sweep,.radar .blip,.status-bar .pulse,.dots::after{animation:none}
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== ホーム ===== -->
+  <section id="view-home">
+    <div class="hero">
+      <div>
+        <h1><span style="white-space:nowrap"><span class="b">青いオバケ</span>を逃がせ。</span><br /><span style="white-space:nowrap"><span class="r">赤いオバケ</span>は、</span><span style="white-space:nowrap">全部捕まえさせろ。</span></h1>
+        <p>相手のオバケの色は見えない。ブラフと読み合いの二人対戦ボードゲーム「ガイスター」。オンライン・マッチングなら、このページを開いている人同士がそのまま対戦できます。</p>
+      </div>
+      <div class="hero-ghosts" aria-hidden="true">
+        <svg class="bob2" viewBox="0 0 100 100"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#df4356"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><path d="M38 64q12-8 24 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+        <svg class="mid bob" viewBox="0 0 100 100"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#8fa5b3"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><text x="50" y="74" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="sans-serif">?</text></svg>
+        <svg class="bob3" viewBox="0 0 100 100"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#2f7fe0"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><path d="M38 60q12 10 24 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="modes">
+      <div class="card online">
+        <h2>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/><path d="M15.5 5.5a9 9 0 0 1 3 6.5"/><path d="M8.5 18.5a9 9 0 0 1-3-6.5"/><circle cx="12" cy="12" r="9.2"/></svg>
+          オンライン・マッチング
+        </h2>
+        <p>「対戦相手を探しています」になって、同じく探している人と自動でマッチングします。URLを共有すれば、誰でも参加できます。</p>
+        <div class="spacer"></div>
+        <div class="name-row">
+          <label for="name-input">対戦名（相手に表示されます）</label>
+          <input id="name-input" type="text" maxlength="12" placeholder="例：オバケ使い" autocomplete="off" />
+          <p class="fine">本名などの個人情報は入れないでください。</p>
+        </div>
+        <button class="btn btn-primary" id="btn-match" type="button">対戦相手を探す</button>
+      </div>
+
+      <div class="card">
+        <h2>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/></svg>
+          CPU戦
+        </h2>
+        <p>一人でじっくり練習。待った（1手戻す）も使えます。</p>
+        <div class="spacer"></div>
+        <div class="seg" role="group" aria-label="CPUの強さ">
+          <button type="button" data-diff="easy" aria-pressed="false">やさしい</button>
+          <button type="button" data-diff="normal" aria-pressed="true">ふつう</button>
+          <button type="button" data-diff="hard" aria-pressed="false">つよい</button>
+        </div>
+        <button class="btn btn-teal" id="btn-cpu" type="button">CPUと対戦</button>
+      </div>
+
+      <div class="card">
+        <h2>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3M16.5 6.5l3 3M13.8 9.2l2.4 2.4"/></svg>
+          コードで対戦
+        </h2>
+        <p>近くの人や友達と、それぞれのスマホで対戦。6文字のコードを伝え合うだけです。</p>
+        <div class="spacer"></div>
+        <button class="btn btn-soft" id="btn-code-mode" type="button">コード画面を開く</button>
+      </div>
+    </div>
+
+    <div class="rules">
+      <h2>勝ち方は3つ</h2>
+      <p class="lead">青（良いオバケ）4体と赤（悪いオバケ）4体を、相手に見えないよう自由に並べてスタート。オバケは縦横に1マスずつ動けます。</p>
+      <div class="win-grid">
+        <div class="win">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#2f7fe0"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><path d="M38 60q12 10 24 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+          <div class="n">勝ち方 1</div>
+          <h3>青を脱出させる</h3>
+          <p>自分の青いオバケを、相手側の角の「出口」から盤の外へ逃がしたら勝ち。</p>
+        </div>
+        <div class="win">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#8fa5b3"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><text x="50" y="74" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="sans-serif">?</text></svg>
+          <div class="n">勝ち方 2</div>
+          <h3>相手の青を全部捕まえる</h3>
+          <p>相手の青いオバケ4体すべてを捕まえたら勝ち。捕まえた瞬間に色が判明します。</p>
+        </div>
+        <div class="win">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#df4356"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><path d="M38 64q12-8 24 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+          <div class="n">勝ち方 3</div>
+          <h3>自分の赤を全部捕まえさせる</h3>
+          <p>自分の赤いオバケ4体すべてを相手に捕まえさせたら勝ち。赤を青のふりして突っ込ませるのが醍醐味。</p>
+        </div>
+      </div>
+      <ul>
+        <li>相手のオバケの色は、捕まえるまで分かりません。動き方から読み合いましょう。</li>
+        <li>自分のオバケ同士は重なれません。相手のオバケのマスへ動くと捕まえます。</li>
+        <li>出口は相手側の左右の角。青いオバケが出口マスにいる時だけ脱出できます。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== マッチング検索中 ===== -->
+  <section id="view-search" hidden>
+    <div class="center-col">
+      <div class="radar" aria-hidden="true">
+        <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <div class="sweep"></div>
+        <div class="blip" style="left:18%; top:30%"></div>
+        <div class="blip" style="right:14%; bottom:24%; animation-delay:1.3s"></div>
+        <div class="center-ghost">
+          <svg class="bob" viewBox="0 0 100 100"><path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="#8fa5b3"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/><text x="50" y="74" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" font-family="sans-serif">?</text></svg>
+        </div>
+      </div>
+      <p class="search-status" id="search-status">対戦相手を探しています<span class="dots"></span></p>
+      <p class="search-sub" id="search-sub">同じく相手を探している人が現れたら、自動で対戦が始まります。<br />この画面を開いたままお待ちください。</p>
+      <p class="search-timer" id="search-timer">00:00</p>
+      <div class="tip" id="search-tip"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btn-cancel-search" type="button">探すのをやめる</button>
+        <button class="btn btn-soft" id="btn-search-cpu" type="button">CPU戦に切り替える</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== コードで対戦 ===== -->
+  <section id="view-code" hidden>
+    <div class="center-col">
+      <h2 class="maru" style="font-size:24px; font-weight:900; margin:6px 0 4px">コードで対戦</h2>
+      <p class="search-sub">それぞれの端末でこのページを開き、コードを伝え合ってください。</p>
+
+      <div class="code-card">
+        <h2>あなたのコード</h2>
+        <p>このコードを相手に伝えて、相手が下の欄に入力すると申し込みが届きます。</p>
+        <div class="my-code">
+          <span class="code" id="my-code">------</span>
+          <button class="btn btn-soft btn-sm" id="btn-copy-code" type="button">コピー</button>
+        </div>
+        <p id="code-host-status" style="margin:14px 0 0">接続しています…</p>
+        <div class="invite-box" id="invite-box" hidden>
+          <p id="invite-text"></p>
+          <div class="btn-row" style="margin-top:0">
+            <button class="btn btn-primary btn-sm" id="btn-accept-invite" type="button">対戦を受ける</button>
+            <button class="btn btn-ghost btn-sm" id="btn-decline-invite" type="button">断る</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="code-card">
+        <h2>相手のコードを入力</h2>
+        <p>相手の画面に表示されている6文字のコードを入力してください。</p>
+        <div class="join-row">
+          <input class="code-input" id="code-input" type="text" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" aria-label="相手のコード" />
+          <button class="btn btn-teal" id="btn-join-code" type="button">申し込む</button>
+        </div>
+        <p id="code-join-status" style="margin:14px 0 0"></p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btn-code-back" type="button">ホームに戻る</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 対戦 ===== -->
+  <section id="view-game" hidden>
+    <div class="game-top">
+      <span class="mode-label" id="game-mode-label">対戦</span>
+      <span class="vs" id="game-vs"></span>
+      <span class="turn-badge" id="turn-badge">準備中</span>
+      <button class="icon-btn" id="btn-sound" type="button" aria-label="効果音のオン・オフ"></button>
+      <button class="icon-btn" id="btn-home" type="button" aria-label="ホームに戻る">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg>
+      </button>
+    </div>
+
+    <div class="status-bar" id="status-bar"><span class="pulse" id="status-pulse" hidden></span><span id="status-text"></span></div>
+
+    <div class="game-layout">
+      <div class="board-wrap">
+        <div class="player-strip" id="strip-opp">
+          <span class="who"><span class="dot"></span><span id="strip-opp-name">相手</span></span>
+          <span class="counts" id="strip-opp-counts"></span>
+        </div>
+        <div class="board" id="board" role="grid" aria-label="ガイスターの盤面"></div>
+        <div class="player-strip" id="strip-me">
+          <span class="who"><span class="dot"></span><span id="strip-me-name">あなた</span></span>
+          <span class="counts" id="strip-me-counts"></span>
+        </div>
+        <p class="coord-note">自分のオバケは金色の台座つき。相手のオバケの色は捕まえるまで分かりません。</p>
+      </div>
+
+      <div class="side">
+        <div class="panel" id="setup-panel">
+          <h3>オバケの配置を決めよう</h3>
+          <p>金色の枠の中の2体をタップすると入れ替わります。青4体・赤4体の並びは相手に見えません。</p>
+          <div class="preset-row">
+            <button class="chip" type="button" data-preset="shuffle">シャッフル</button>
+            <button class="chip" type="button" data-preset="bluff">前衛ブラフ</button>
+            <button class="chip" type="button" data-preset="alternate">交互</button>
+            <button class="chip" type="button" data-preset="wings">両翼</button>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" id="btn-start-game" type="button">この配置で対戦開始</button>
+          </div>
+        </div>
+
+        <div class="panel" id="play-panel" hidden>
+          <h3>捕まえたオバケ</h3>
+          <div class="tray">
+            <span class="tray-label">あなたが<br />捕まえた</span>
+            <span class="minis" id="tray-by-me"></span>
+          </div>
+          <div class="tray">
+            <span class="tray-label">相手が<br />捕まえた</span>
+            <span class="minis" id="tray-by-opp"></span>
+          </div>
+          <div class="legend" style="margin-top:12px" id="legend"></div>
+        </div>
+
+        <div class="warn-box" id="disconnect-box" hidden>
+          <p id="disconnect-text">相手の接続が切れているようです。</p>
+          <div class="actions">
+            <div class="row">
+              <button class="btn btn-primary btn-sm" id="btn-claim-win" type="button">勝利として終了</button>
+              <button class="btn btn-ghost btn-sm" id="btn-wait-opp" type="button">もう少し待つ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" id="action-panel" hidden>
+          <div class="actions">
+            <button class="btn btn-primary" id="btn-escape" type="button" hidden>出口から脱出する</button>
+            <div class="row">
+              <button class="btn btn-soft btn-sm" id="btn-undo" type="button" hidden>待った（1手戻す）</button>
+              <button class="btn btn-danger btn-sm" id="btn-resign" type="button">投了する</button>
+            </div>
+            <div class="row" id="result-actions" hidden>
+              <button class="btn btn-primary btn-sm" id="btn-rematch" type="button">再戦する</button>
+              <button class="btn btn-ghost btn-sm" id="btn-result-home" type="button">ホームへ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" id="log-panel" hidden>
+          <h3>対戦の記録</h3>
+          <ol class="log" id="log-list"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-back" id="result-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="big-ghost" id="result-ghost"></div>
+    <h2 id="result-title"></h2>
+    <p id="result-reason"></p>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn-modal-rematch" type="button">再戦する</button>
+      <button class="btn btn-ghost" id="btn-modal-close" type="button">盤面を見る</button>
+      <button class="btn btn-ghost" id="btn-modal-home" type="button">ホームへ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function rand(n){ return Math.floor(Math.random()*n); }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=rand(i+1), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function otherSide(s){ return s === "south" ? "north" : "south"; }
+
+/* ================= 状態 ================= */
+var SETUP_POS = [ {x:1,y:4},{x:2,y:4},{x:3,y:4},{x:4,y:4},
+                  {x:1,y:5},{x:2,y:5},{x:3,y:5},{x:4,y:5} ];
+var G = {
+  view:"home", mode:null, difficulty:"normal",
+  myName:"", oppName:"", mySide:"south",
+  phase:"idle",            // setup | waiting | playing | over
+  ghosts:[], turn:"south", selectedId:null, setupSel:null,
+  setupColors:["bad","good","bad","good","good","bad","good","bad"],
+  myReady:false, oppReady:false, oppPositions:null,
+  pendingReveal:false, winner:null, winReason:"",
+  lastMove:null, moveCount:0, log:[], history:[],
+  cpuThinking:false, soundOn:true,
+  myRematch:false, oppRematch:false, disconnectWarned:false
+};
+var DIFF_LABEL = { easy:"やさしい", normal:"ふつう", hard:"つよい" };
+
+/* ================= オバケ描画 ================= */
+function ghostSVG(color){
+  var fill = color === "good" ? "var(--good)" : color === "bad" ? "var(--bad)" : "var(--unknown)";
+  var face;
+  if(color === "good"){
+    face = '<circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/>'
+         + '<path d="M38 60q12 10 24 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  } else if(color === "bad"){
+    face = '<path d="M30 38l14 6M70 38L56 44" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'
+         + '<circle cx="37" cy="50" r="4.5" fill="#fff"/><circle cx="63" cy="50" r="4.5" fill="#fff"/>'
+         + '<path d="M38 68q12-9 24 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  } else {
+    face = '<circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/>'
+         + '<text x="50" y="76" text-anchor="middle" font-size="25" font-weight="900" fill="#fff" font-family="sans-serif">?</text>';
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'
+    + '<path d="M50 8C28 8 16 26 16 48v36l11-9 11 9 12-9 12 9 11-9 11 9V48C84 26 72 8 50 8Z" fill="' + fill + '"/>'
+    + face + '</svg>';
+}
+function colorName(c){ return c === "good" ? "青" : c === "bad" ? "赤" : "不明"; }
+
+/* ================= 効果音 ================= */
+var audioCtx = null;
+function beep(freq, dur, delay, type){
+  if(!G.soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }catch(e){}
+}
+function sndMove(){ beep(520, .12, 0, "triangle"); }
+function sndCapture(){ beep(880, .14, 0, "triangle"); beep(1174, .2, .1, "triangle"); if(navigator.vibrate) navigator.vibrate(35); }
+function sndWin(){ [523,659,784,1046].forEach(function(f,i){ beep(f,.28,i*.13,"triangle"); }); }
+function sndLose(){ [392,330,262].forEach(function(f,i){ beep(f,.32,i*.16,"sine"); }); }
+function sndMatch(){ beep(659,.16,0,"triangle"); beep(988,.26,.13,"triangle"); if(navigator.vibrate) navigator.vibrate([30,50,30]); }
+
+/* ================= 表示切替 ================= */
+function showView(v){
+  G.view = v;
+  ["home","search","code","game"].forEach(function(name){
+    $("view-" + name).hidden = name !== v;
+  });
+  window.scrollTo(0,0);
+}
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+
+/* ================= 盤面ロジック ================= */
+function toAbs(local, side){
+  return side === "south" ? {x:local.x, y:local.y} : {x:5-local.x, y:5-local.y};
+}
+function toDisplay(abs){
+  return G.mySide === "south" ? {x:abs.x, y:abs.y} : {x:5-abs.x, y:5-abs.y};
+}
+function exitsFor(side){ // その側が脱出するマス（絶対座標）
+  return side === "south" ? [{x:0,y:0},{x:5,y:0}] : [{x:0,y:5},{x:5,y:5}];
+}
+function isExitFor(side, x, y){
+  return exitsFor(side).some(function(e){ return e.x===x && e.y===y; });
+}
+function ghostAt(ghosts, x, y){
+  for(var i=0;i<ghosts.length;i++){
+    var g = ghosts[i];
+    if(!g.captured && !g.escaped && g.x===x && g.y===y) return g;
+  }
+  return null;
+}
+function findGhost(id){
+  for(var i=0;i<G.ghosts.length;i++) if(G.ghosts[i].id === id) return G.ghosts[i];
+  return null;
+}
+function legalTargets(ghost){
+  var out = [], dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  dirs.forEach(function(d){
+    var x = ghost.x + d[0], y = ghost.y + d[1];
+    if(x<0||x>5||y<0||y>5) return;
+    var occ = ghostAt(G.ghosts, x, y);
+    if(occ && occ.side === ghost.side) return;
+    out.push({x:x, y:y, capture: !!occ});
+  });
+  return out;
+}
+function canEscape(ghost){
+  return ghost && !ghost.captured && ghost.color === "good" && isExitFor(ghost.side, ghost.x, ghost.y);
+}
+function capturedCount(side, color){
+  return G.ghosts.filter(function(g){
+    return g.side === side && g.captured && g.color === color;
+  }).length;
+}
+/* 勝敗判定（色が判明している捕獲のみ数える）。勝者がいれば {winner, reason} */
+function checkCaptureWin(){
+  var sides = ["south","north"];
+  for(var i=0;i<2;i++){
+    var s = sides[i], o = otherSide(s);
+    if(capturedCount(o,"good") >= 4)
+      return { winner:s, reason:(s===G.mySide ? "相手" : "あなた") + "の青いオバケを全部捕まえました" };
+    if(capturedCount(s,"bad") >= 4)
+      return { winner:s, reason:(s===G.mySide ? "あなた" : "相手") + "の赤いオバケが全部捕まりました" };
+  }
+  return null;
+}
+function coordLabel(abs){
+  var d = toDisplay(abs);
+  return "ABCDEF"[d.x] + (d.y + 1);
+}
+
+/* 1手適用する。捕まえたオバケ（あれば）を返す */
+function applyMove(side, ghostId, to, escape){
+  var ghost = findGhost(ghostId);
+  if(!ghost) return null;
+  var from = {x:ghost.x, y:ghost.y};
+  var captured = null;
+  if(escape){
+    ghost.escaped = true;
+    G.lastMove = { from:from, to:null, side:side };
+  } else {
+    captured = ghostAt(G.ghosts, to.x, to.y);
+    if(captured && captured.side !== side){
+      captured.captured = true;
+    } else captured = null;
+    ghost.x = to.x; ghost.y = to.y;
+    G.lastMove = { from:from, to:{x:to.x,y:to.y}, side:side };
+  }
+  G.moveCount++;
+  G.selectedId = null;
+  return captured;
+}
+function addLog(html){
+  G.log.push(html);
+  if(G.log.length > 60) G.log.shift();
+  renderLog();
+}
+function renderLog(){
+  var el = $("log-list");
+  el.innerHTML = G.log.slice(-14).map(function(s){ return "<li>" + s + "</li>"; }).join("");
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ================= 描画 ================= */
+function setupGhostsForRender(){
+  // 配置フェーズ：自分の配置 + 相手側の灰色オバケ
+  var list = [];
+  SETUP_POS.forEach(function(p, i){
+    var abs = toAbs(p, G.mySide);
+    list.push({ id:"setup-"+i, side:G.mySide, color:G.setupColors[i], x:abs.x, y:abs.y, setupIndex:i });
+  });
+  var oppSide = otherSide(G.mySide);
+  var oppPos = G.oppPositions;
+  if(oppPos){
+    oppPos.forEach(function(p, i){
+      list.push({ id:"opp-"+i, side:oppSide, color:null, x:p.x, y:p.y });
+    });
+  } else {
+    SETUP_POS.forEach(function(p, i){
+      var abs = toAbs(p, oppSide);
+      list.push({ id:"opp-"+i, side:oppSide, color:null, x:abs.x, y:abs.y });
+    });
+  }
+  return list;
+}
+
+function render(){
+  renderBoard(); renderPanels(); renderStatus();
+}
+function renderBoard(){
+  var board = $("board");
+  var inSetup = (G.phase === "setup" || G.phase === "waiting");
+  var ghosts = inSetup ? setupGhostsForRender() : G.ghosts;
+  var selected = G.selectedId ? findGhost(G.selectedId) : null;
+  var targets = (selected && G.phase === "playing") ? legalTargets(selected) : [];
+  var myTurn = G.phase === "playing" && G.turn === G.mySide && !G.pendingReveal && !G.cpuThinking;
+
+  var html = "";
+  for(var dy=0; dy<6; dy++){
+    for(var dx=0; dx<6; dx++){
+      var abs = G.mySide === "south" ? {x:dx,y:dy} : {x:5-dx,y:5-dy};
+      var g = ghostAt(ghosts, abs.x, abs.y);
+      var cls = ["cell"];
+      if((dx+dy) % 2 === 1) cls.push("alt");
+      if(dy === 0 && (dx === 0 || dx === 5)) cls.push("exit-mine");
+      if(dy === 5 && (dx === 0 || dx === 5)) cls.push("exit-opp");
+      if(inSetup && g && g.side === G.mySide) cls.push("setup-zone");
+      if(G.lastMove && !inSetup){
+        if(G.lastMove.from.x===abs.x && G.lastMove.from.y===abs.y) cls.push("last-from");
+        if(G.lastMove.to && G.lastMove.to.x===abs.x && G.lastMove.to.y===abs.y) cls.push("last-to");
+      }
+      var target = null;
+      for(var ti=0; ti<targets.length; ti++)
+        if(targets[ti].x===abs.x && targets[ti].y===abs.y) target = targets[ti];
+      if(target) cls.push(target.capture ? "capture-target" : "legal");
+      var isSel = false;
+      if(inSetup && g && g.side === G.mySide && G.setupSel === g.setupIndex) isSel = true;
+      if(!inSetup && g && G.selectedId === g.id) isSel = true;
+      if(isSel) cls.push("selected");
+      if(myTurn && g && g.side === G.mySide) cls.push("selectable");
+      if(inSetup && g && g.side === G.mySide) cls.push("selectable");
+
+      var label = "ABCDEF"[dx] + (dy+1);
+      if(g){
+        label += g.side === G.mySide
+          ? " あなたの" + colorName(g.color) + "いオバケ"
+          : " 相手のオバケ（色不明）";
+      }
+      if(dy===0 && (dx===0||dx===5)) label += " 出口";
+      html += '<button type="button" role="gridcell" class="' + cls.join(" ") + '"'
+        + ' data-x="' + abs.x + '" data-y="' + abs.y + '" aria-label="' + esc(label) + '">';
+      if(g){
+        var shown = (g.side === G.mySide || G.phase === "over") ? g.color : null;
+        html += '<span class="ghost' + (g.side === G.mySide ? " mine" : "") + '">'
+          + ghostSVG(shown) + '<span class="base"></span></span>';
+      }
+      html += "</button>";
+    }
+  }
+  board.innerHTML = html;
+}
+
+function trayHTML(ghosts){
+  if(!ghosts.length) return '<span class="none">まだいません</span>';
+  return ghosts.map(function(g){
+    return '<span class="mini" title="' + colorName(g.color) + '">' + ghostSVG(g.color) + "</span>";
+  }).join("");
+}
+function renderPanels(){
+  var inSetup = (G.phase === "setup" || G.phase === "waiting");
+  $("setup-panel").hidden = !inSetup;
+  $("play-panel").hidden = inSetup;
+  $("action-panel").hidden = inSetup;
+  $("log-panel").hidden = inSetup && G.log.length === 0;
+  $("btn-start-game").disabled = G.phase !== "setup";
+  $("btn-start-game").textContent = G.phase === "waiting"
+    ? "相手の配置を待っています…"
+    : "この配置で対戦開始";
+
+  var oppSide = otherSide(G.mySide);
+  var byMe = G.ghosts.filter(function(g){ return g.side===oppSide && g.captured; });
+  var byOpp = G.ghosts.filter(function(g){ return g.side===G.mySide && g.captured; });
+  $("tray-by-me").innerHTML = trayHTML(byMe);
+  $("tray-by-opp").innerHTML = trayHTML(byOpp);
+  $("legend").innerHTML =
+    "<span>" + ghostSVG("good") + "青＝良い</span>"
+    + "<span>" + ghostSVG("bad") + "赤＝悪い</span>"
+    + "<span>" + ghostSVG(null) + "灰＝色不明</span>";
+
+  var sel = G.selectedId ? findGhost(G.selectedId) : null;
+  var showEscape = G.phase === "playing" && G.turn === G.mySide && !G.pendingReveal && canEscape(sel);
+  $("btn-escape").hidden = !showEscape;
+  $("btn-undo").hidden = !(G.mode === "cpu" && G.phase === "playing");
+  $("btn-undo").disabled = G.history.length === 0 || G.cpuThinking;
+  $("btn-resign").hidden = G.phase !== "playing";
+  $("result-actions").hidden = G.phase !== "over";
+  $("btn-rematch").textContent = G.myRematch && !G.oppRematch
+    ? "相手の返事を待っています…"
+    : (G.oppRematch && !G.myRematch ? "再戦を受ける" : "再戦する");
+  $("btn-rematch").disabled = G.myRematch && !G.oppRematch;
+
+  $("strip-opp-name").textContent = G.oppName || "相手";
+  $("strip-me-name").textContent = "あなた" + (G.myName ? "（" + G.myName + "）" : "");
+  $("strip-opp").classList.toggle("active", G.phase==="playing" && G.turn===oppSide);
+  $("strip-me").classList.toggle("active", G.phase==="playing" && G.turn===G.mySide);
+  function counts(side){
+    var alive = G.ghosts.filter(function(g){ return g.side===side && !g.captured && !g.escaped; }).length;
+    if(G.phase==="setup"||G.phase==="waiting") return "配置中";
+    return "残り " + alive + " 体";
+  }
+  $("strip-opp-counts").textContent = counts(oppSide)
+    + "／青を捕獲 " + capturedCount(oppSide,"good") + "・赤を捕獲 " + capturedCount(oppSide,"bad");
+  $("strip-me-counts").textContent = counts(G.mySide)
+    + "／青を捕獲 " + capturedCount(G.mySide,"good") + "・赤を捕獲 " + capturedCount(G.mySide,"bad");
+  if(G.phase==="setup"||G.phase==="waiting"){
+    $("strip-opp-counts").textContent = G.oppReady ? "配置完了" : "配置中…";
+    $("strip-me-counts").textContent = G.myReady ? "配置完了" : "配置中…";
+  }
+}
+function setStatus(text, pulsing){
+  $("status-text").textContent = text;
+  $("status-pulse").hidden = !pulsing;
+}
+function renderStatus(){
+  var badge = $("turn-badge");
+  badge.className = "turn-badge";
+  if(G.phase === "setup"){
+    badge.textContent = "配置中";
+    setStatus("青と赤の並びを決めて「対戦開始」を押してください。相手には色が見えません。");
+  } else if(G.phase === "waiting"){
+    badge.textContent = "待機中";
+    setStatus("配置を送信しました。相手の配置が終わると対戦が始まります。", true);
+  } else if(G.phase === "over"){
+    badge.textContent = "対戦終了";
+    badge.classList.add("over");
+    setStatus((G.winner === G.mySide ? "あなたの勝ち！" : "あなたの負け…") + " " + G.winReason + "。");
+  } else if(G.phase === "playing"){
+    if(G.pendingReveal){
+      badge.textContent = "確認中";
+      setStatus("捕まえたオバケの色を確認しています…", true);
+    } else if(G.cpuThinking){
+      badge.textContent = "CPUの番";
+      setStatus("CPUが考えています…", true);
+    } else if(G.turn === G.mySide){
+      badge.textContent = "あなたの番";
+      badge.classList.add("mine");
+      var sel = G.selectedId ? findGhost(G.selectedId) : null;
+      if(sel && canEscape(sel))
+        setStatus("青いオバケが出口にいます。「出口から脱出する」で勝ちです！");
+      else if(sel)
+        setStatus(colorName(sel.color) + "いオバケを選択中。光っているマスへ動けます。");
+      else
+        setStatus("動かすオバケを選んでください。");
+    } else {
+      badge.textContent = "相手の番";
+      setStatus((G.oppName || "相手") + "の番です。動きをよく見て色を読みましょう。", true);
+    }
+  }
+}
+
+/* ================= 対戦開始・終了 ================= */
+function resetMatchState(){
+  G.ghosts = []; G.turn = "south"; G.selectedId = null; G.setupSel = null;
+  G.myReady = false; G.oppReady = false; G.oppPositions = null;
+  G.pendingReveal = false; G.winner = null; G.winReason = "";
+  G.lastMove = null; G.moveCount = 0; G.log = []; G.history = [];
+  G.cpuThinking = false; G.myRematch = false; G.oppRematch = false;
+  G.disconnectWarned = false;
+  $("disconnect-box").hidden = true;
+  $("result-modal").hidden = true;
+  renderLog();
+}
+function beginSetup(){
+  resetMatchState();
+  G.phase = "setup";
+  $("game-mode-label").textContent =
+    G.mode === "cpu" ? "CPU戦（" + DIFF_LABEL[G.difficulty] + "）"
+    : G.mode === "code" ? "コードで対戦" : "オンライン・マッチング";
+  $("game-vs").textContent = "vs " + (G.oppName || "相手");
+  showView("game");
+  render();
+}
+function createMyGhosts(){
+  G.ghosts = G.ghosts.filter(function(g){ return g.side !== G.mySide; });
+  SETUP_POS.forEach(function(p, i){
+    var abs = toAbs(p, G.mySide);
+    G.ghosts.push({ id:G.mySide + "-" + i, side:G.mySide, color:G.setupColors[i],
+                    x:abs.x, y:abs.y, captured:false, escaped:false });
+  });
+}
+function createOppGhosts(positions, colors){
+  var oppSide = otherSide(G.mySide);
+  G.ghosts = G.ghosts.filter(function(g){ return g.side !== oppSide; });
+  positions.forEach(function(p, i){
+    G.ghosts.push({ id:oppSide + "-" + i, side:oppSide,
+                    color: colors ? colors[i] : null,
+                    x:p.x, y:p.y, captured:false, escaped:false });
+  });
+}
+function startPlaying(){
+  G.phase = "playing";
+  G.turn = "south";
+  G.selectedId = null;
+  addLog("<b>対戦開始</b>　" + (G.mySide === "south" ? "あなた" : esc(G.oppName)) + "の先手です");
+  render();
+}
+function setGameOver(winner, reason){
+  if(G.phase === "over") return;
+  G.phase = "over";
+  G.winner = winner;
+  G.winReason = reason;
+  G.pendingReveal = false;
+  G.cpuThinking = false;
+  addLog("<b>" + (winner === G.mySide ? "あなたの勝ち" : esc(G.oppName) + "の勝ち") + "</b>　" + esc(reason));
+  if(G.mode !== "cpu" && typeof Net !== "undefined" && Net.isMatched()) Net.revealAll();
+  if(winner === G.mySide) sndWin(); else sndLose();
+  render();
+  setTimeout(function(){
+    if(G.phase !== "over") return;
+    $("result-ghost").innerHTML = ghostSVG(winner === G.mySide ? "good" : "bad");
+    $("result-title").textContent = winner === G.mySide ? "あなたの勝ち！" : "あなたの負け…";
+    $("result-reason").textContent = reason + "。盤面では全てのオバケの色が公開されています。";
+    $("btn-modal-rematch").textContent = G.oppRematch ? "再戦を受ける" : "再戦する";
+    $("result-modal").hidden = false;
+  }, 650);
+}
+
+/* ================= 配置操作 ================= */
+var PRESETS = {
+  bluff:     ["bad","bad","bad","bad","good","good","good","good"],
+  alternate: ["bad","good","bad","good","good","bad","good","bad"],
+  wings:     ["good","bad","bad","good","bad","good","good","bad"]
+};
+function applyPreset(name){
+  if(name === "shuffle"){
+    G.setupColors = shuffle(["good","good","good","good","bad","bad","bad","bad"]);
+  } else if(PRESETS[name]){
+    G.setupColors = PRESETS[name].slice();
+  }
+  G.setupSel = null;
+  beep(660,.08,0,"triangle");
+  render();
+}
+function onSetupCell(abs){
+  var ghosts = setupGhostsForRender();
+  var g = ghostAt(ghosts, abs.x, abs.y);
+  if(!g || g.side !== G.mySide) { G.setupSel = null; render(); return; }
+  if(G.setupSel === null){
+    G.setupSel = g.setupIndex;
+  } else if(G.setupSel === g.setupIndex){
+    G.setupSel = null;
+  } else {
+    var t = G.setupColors[G.setupSel];
+    G.setupColors[G.setupSel] = G.setupColors[g.setupIndex];
+    G.setupColors[g.setupIndex] = t;
+    G.setupSel = null;
+    beep(740,.09,0,"triangle");
+  }
+  render();
+}
+
+/* ================= 自分の手 ================= */
+function snapshotHistory(){
+  G.history.push(JSON.stringify({
+    ghosts:G.ghosts, turn:G.turn, moveCount:G.moveCount,
+    log:G.log, lastMove:G.lastMove
+  }));
+  if(G.history.length > 80) G.history.shift();
+}
+function doMyMove(ghost, to, escape){
+  if(G.mode === "cpu") snapshotHistory();
+  var fromLabel = coordLabel(ghost);
+  var captured = applyMove(G.mySide, ghost.id, to, escape);
+  sndMove();
+  if(escape){
+    addLog("<b>あなた</b>　" + fromLabel + " から青いオバケが脱出！");
+    if(G.mode !== "cpu") Net.sendGame({ type:"move", ghostId:ghost.id, escape:true });
+    setGameOver(G.mySide, "青いオバケを出口から脱出させました");
+    return;
+  }
+  var moveLabel = fromLabel + "→" + coordLabel(to);
+  if(G.mode === "cpu"){
+    if(captured){
+      sndCapture();
+      addLog("<b>あなた</b>　" + moveLabel + "　相手の" + colorName(captured.color) + "いオバケを捕獲");
+      var win = checkCaptureWin();
+      if(win){ setGameOver(win.winner, win.reason); return; }
+    } else {
+      addLog("<b>あなた</b>　" + moveLabel);
+    }
+    G.turn = otherSide(G.mySide);
+    render();
+    scheduleCpu();
+  } else {
+    Net.sendGame({ type:"move", ghostId:ghost.id, to:{x:to.x,y:to.y} });
+    if(captured){
+      sndCapture();
+      G.pendingReveal = true;
+      addLog("<b>あなた</b>　" + moveLabel + "　相手のオバケを捕獲（色を確認中）");
+    } else {
+      addLog("<b>あなた</b>　" + moveLabel);
+    }
+    G.turn = otherSide(G.mySide);
+    render();
+  }
+}
+function onBoardCell(abs){
+  if(G.phase === "setup"){ onSetupCell(abs); return; }
+  if(G.phase !== "playing" || G.turn !== G.mySide || G.pendingReveal || G.cpuThinking) return;
+  var g = ghostAt(G.ghosts, abs.x, abs.y);
+  var sel = G.selectedId ? findGhost(G.selectedId) : null;
+  if(sel){
+    var targets = legalTargets(sel);
+    for(var i=0;i<targets.length;i++){
+      if(targets[i].x===abs.x && targets[i].y===abs.y){
+        doMyMove(sel, targets[i], false);
+        return;
+      }
+    }
+  }
+  if(g && g.side === G.mySide){
+    G.selectedId = (G.selectedId === g.id) ? null : g.id;
+    beep(600,.06,0,"triangle");
+  } else {
+    G.selectedId = null;
+  }
+  render();
+}
+
+
+/* ================= CPU ================= */
+function cpuSetupColors(){
+  if(G.difficulty === "hard"){
+    var templates = [
+      ["bad","bad","bad","bad","good","good","good","good"],
+      ["bad","good","bad","good","good","bad","good","bad"],
+      ["good","bad","bad","good","bad","good","good","bad"],
+      ["bad","bad","good","bad","good","good","bad","good"]
+    ];
+    return templates[rand(templates.length)].slice();
+  }
+  return shuffle(["good","good","good","good","bad","bad","bad","bad"]);
+}
+function startCpu(){
+  G.mode = "cpu";
+  G.mySide = "south";
+  G.oppName = "CPU";
+  beginSetup();
+}
+function confirmCpuSetup(){
+  createMyGhosts();
+  var oppSide = otherSide(G.mySide);
+  var positions = SETUP_POS.map(function(p){ return toAbs(p, oppSide); });
+  createOppGhosts(positions, cpuSetupColors());
+  G.myReady = true; G.oppReady = true;
+  startPlaying();
+}
+
+/* --- CPU思考：相手の色は「残り枚数と位置」から推定する --- */
+function cloneGhosts(ghosts){
+  return ghosts.map(function(g){
+    return { id:g.id, side:g.side, color:g.color, x:g.x, y:g.y,
+             captured:!!g.captured, escaped:!!g.escaped };
+  });
+}
+function simLegalMoves(ghosts, side){
+  var moves = [];
+  ghosts.forEach(function(g){
+    if(g.side !== side || g.captured || g.escaped) return;
+    // 脱出：自分の青、または色不明（相手視点の推定）で出口にいる場合
+    if(isExitFor(side, g.x, g.y) && g.color !== "bad")
+      moves.push({ ghostId:g.id, escape:true, to:null });
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+      var x=g.x+d[0], y=g.y+d[1];
+      if(x<0||x>5||y<0||y>5) return;
+      var occ = ghostAt(ghosts, x, y);
+      if(occ && occ.side === side) return;
+      moves.push({ ghostId:g.id, escape:false, to:{x:x,y:y} });
+    });
+  });
+  return moves;
+}
+function simApply(ghosts, move){
+  var next = cloneGhosts(ghosts);
+  var g = null;
+  next.forEach(function(o){ if(o.id === move.ghostId) g = o; });
+  if(move.escape){ g.escaped = true; return next; }
+  var occ = ghostAt(next, move.to.x, move.to.y);
+  if(occ && occ.side !== g.side){ occ.captured = true; occ.color = null; }
+  g.x = move.to.x; g.y = move.to.y;
+  return next;
+}
+/* viewer から見て ghost（相手の駒）が青である確率の推定 */
+function beliefGood(ghosts, ghost, viewer){
+  var opp = otherSide(viewer);
+  var capGood = ghosts.filter(function(g){ return g.side===opp && g.captured && g.color==="good"; }).length;
+  var capBad  = ghosts.filter(function(g){ return g.side===opp && g.captured && g.color==="bad"; }).length;
+  var aliveUnknown = ghosts.filter(function(g){
+    return g.side===opp && !g.captured && !g.escaped;
+  }).length;
+  if(aliveUnknown === 0) return 0.5;
+  var p = (4 - capGood) / aliveUnknown;
+  // 前進している駒・出口に近い駒は少し青らしいと読む（ブラフも混ざるので控えめに）
+  var progress = opp === "north" ? ghost.y : 5 - ghost.y; // 0..5 相手陣へ進んだ度合い
+  p += (progress - 2) * 0.045;
+  if(isExitFor(opp, ghost.x, ghost.y)) p += 0.14;
+  return clamp(p, 0.07, 0.93);
+}
+function distToExit(side, x, y){
+  return Math.min.apply(null, exitsFor(side).map(function(e){
+    return Math.abs(e.x-x) + Math.abs(e.y-y);
+  }));
+}
+function threatenedAt(ghosts, side, x, y){
+  return [[1,0],[-1,0],[0,1],[0,-1]].some(function(d){
+    var o = ghostAt(ghosts, x+d[0], y+d[1]);
+    return o && o.side !== side;
+  });
+}
+/* side の move の価値を side 視点で評価。相手の色は推定で扱う */
+function evalMove(ghosts, side, move){
+  var opp = otherSide(side);
+  var g = null;
+  ghosts.forEach(function(o){ if(o.id === move.ghostId) g = o; });
+  var pGoodSelf = g.color === "good" ? 1 : g.color === "bad" ? 0 : beliefGood(ghosts, g, opp);
+  var capGoodByMe = ghosts.filter(function(o){ return o.side===opp && o.captured && o.color==="good"; }).length;
+  var capBadByMe  = ghosts.filter(function(o){ return o.side===opp && o.captured && o.color==="bad"; }).length;
+  var capGoodMine = ghosts.filter(function(o){ return o.side===side && o.captured && o.color==="good"; }).length;
+  var capBadMine  = ghosts.filter(function(o){ return o.side===side && o.captured && o.color==="bad"; }).length;
+
+  if(move.escape){
+    return pGoodSelf * 10000 + (1 - pGoodSelf) * -50;
+  }
+  var score = 0;
+  var target = ghostAt(ghosts, move.to.x, move.to.y);
+  if(target && target.side === opp){
+    var p = beliefGood(ghosts, target, side);
+    var vGood = capGoodByMe >= 3 ? 10000 : 280 + capGoodByMe * 170;
+    var vBad  = capBadByMe  >= 3 ? -10000 : -(190 + capBadByMe * 190);
+    score += p * vGood + (1 - p) * vBad + 45; // 駒を減らす価値
+  }
+  // 前進・出口への接近
+  var dBefore = distToExit(side, g.x, g.y);
+  var dAfter  = distToExit(side, move.to.x, move.to.y);
+  var advanceW = pGoodSelf * 62 + (1 - pGoodSelf) * 34;
+  score += (dBefore - dAfter) * advanceW;
+  if(isExitFor(side, move.to.x, move.to.y)){
+    score += pGoodSelf * 460 + (1 - pGoodSelf) * 300; // 青は脱出目前、赤は強力なブラフ
+  } else if(dAfter === 1){
+    score += pGoodSelf * 90 + (1 - pGoodSelf) * 55;
+  }
+  // 中央寄りは選択肢が多い
+  if(move.to.x >= 1 && move.to.x <= 4) score += 8;
+  // 危険の評価（移動先が相手に捕まえられる位置か）
+  var after = simApply(ghosts, move);
+  var dangerAfter = threatenedAt(after, side, move.to.x, move.to.y);
+  var dangerBefore = threatenedAt(ghosts, side, g.x, g.y);
+  if(dangerAfter){
+    var goodRisk = capGoodMine >= 3 ? 2600 : 400;
+    var badBait  = capBadMine >= 3 ? 520 : 170; // 赤を捕まえさせるのは得
+    score += pGoodSelf * -goodRisk + (1 - pGoodSelf) * badBait;
+    // 出口マスで捕まる青は特に痛い
+    if(isExitFor(side, move.to.x, move.to.y)) score -= pGoodSelf * 260;
+  }
+  if(dangerBefore && !dangerAfter){
+    score += pGoodSelf * 210 - (1 - pGoodSelf) * 40; // 青は逃げる価値、赤は囮を外す損
+  }
+  // 自陣深くで眠る青は少しずつ前へ
+  if(dBefore >= 5 && dAfter < dBefore) score += pGoodSelf * 26;
+  return score;
+}
+function chooseCpuMove(){
+  var side = otherSide(G.mySide);
+  var moves = simLegalMoves(G.ghosts, side);
+  if(!moves.length) return null;
+  var scored = moves.map(function(m){
+    var s = evalMove(G.ghosts, side, m);
+    if(G.difficulty === "hard" && s < 9000){
+      // 相手の最善応手を引く（2手読み）
+      var after = simApply(G.ghosts, m);
+      var replies = simLegalMoves(after, G.mySide);
+      var bestReply = 0;
+      replies.forEach(function(r){
+        var rs = evalMove(after, G.mySide, r);
+        if(rs > bestReply) bestReply = rs;
+      });
+      s = s - 0.82 * Math.max(0, bestReply);
+    }
+    return { move:m, score:s };
+  });
+  scored.sort(function(a,b){ return b.score - a.score; });
+  if(G.difficulty === "easy"){
+    if(Math.random() < 0.38) return scored[rand(scored.length)].move;
+    var top = scored.slice(0, Math.min(5, scored.length));
+    return top[rand(top.length)].move;
+  }
+  if(G.difficulty === "normal"){
+    scored.forEach(function(s){ s.score += (Math.random() - 0.5) * 130; });
+    scored.sort(function(a,b){ return b.score - a.score; });
+    return scored[0].move;
+  }
+  scored.forEach(function(s){ s.score += (Math.random() - 0.5) * 26; });
+  scored.sort(function(a,b){ return b.score - a.score; });
+  return scored[0].move;
+}
+function scheduleCpu(){
+  if(G.phase !== "playing") return;
+  G.cpuThinking = true;
+  render();
+  setTimeout(function(){
+    G.cpuThinking = false;
+    if(G.phase !== "playing" || G.mode !== "cpu") { render(); return; }
+    var side = otherSide(G.mySide);
+    var move = chooseCpuMove();
+    if(!move){ setGameOver(G.mySide, "CPUが動けなくなりました"); return; }
+    var ghost = findGhost(move.ghostId);
+    var fromLabel = coordLabel(ghost);
+    var captured = applyMove(side, move.ghostId, move.to, move.escape);
+    sndMove();
+    if(move.escape){
+      addLog("<b>CPU</b>　" + fromLabel + " から青いオバケが脱出！");
+      setGameOver(side, "相手の青いオバケに出口から脱出されました");
+      return;
+    }
+    var label = fromLabel + "→" + coordLabel(move.to);
+    if(captured){
+      sndCapture();
+      addLog("<b>CPU</b>　" + label + "　あなたの" + colorName(captured.color) + "いオバケを捕獲");
+      var win = checkCaptureWin();
+      if(win){ setGameOver(win.winner, win.reason); return; }
+    } else {
+      addLog("<b>CPU</b>　" + label);
+    }
+    G.turn = G.mySide;
+    render();
+  }, 620 + rand(520));
+}
+function undoCpu(){
+  if(G.mode !== "cpu" || !G.history.length || G.cpuThinking) return;
+  var snap = JSON.parse(G.history.pop());
+  G.ghosts = snap.ghosts; G.turn = snap.turn; G.moveCount = snap.moveCount;
+  G.log = snap.log; G.lastMove = snap.lastMove;
+  G.selectedId = null;
+  addLog("待った！ 1手戻しました");
+  render();
+}
+
+/* ================= オンライン通信 =================
+   公開MQTTブローカー（WebSocket）経由で、
+   ロビーに「探しています」を流し合ってマッチングする。
+   対戦の手はマッチ専用トピックで交換する。 */
+var Net = (function(){
+  var NS = "geister-muse-public-v1";
+  var BROKERS = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081/mqtt"
+  ];
+  var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  function genCode(n){
+    var s = "";
+    for(var i=0;i<n;i++) s += CODE_CHARS[rand(CODE_CHARS.length)];
+    return s;
+  }
+  var myId = genCode(6);
+  var client = null, connected = false, connecting = false;
+  var brokerIdx = 0;
+  var seenMsgIds = {};
+  var msgCounter = 0;
+
+  var searching = false, seekTimer = null, searchStart = 0, elapsedTimer = null, tipTimer = null;
+  var proposingTo = null, proposalMatchId = null, proposalTimer = null;
+  var cooldownUntil = {};   // id -> timestamp
+  var matched = null;       // {matchId, oppId}
+  var pendingInvite = null; // コード対戦の申し込み受信
+  var waitingInvite = null; // コード対戦の申し込み送信中 {code, matchId, timer}
+  var heartbeatTimer = null, lastOppSeen = 0, disconnectShownAt = 0;
+
+  function lobbyTopic(){ return NS + "/lobby"; }
+  function inboxTopic(id){ return NS + "/inbox/" + id; }
+  function gameTopic(matchId){ return NS + "/game/" + matchId; }
+  function myName(){
+    var v = ($("name-input").value || "").trim().slice(0,12);
+    return v || ("ゲスト" + myId.slice(0,3));
+  }
+  function publish(topic, obj, qos){
+    if(!client || !connected) return;
+    obj.v = 1; obj.from = myId; obj.name = myName();
+    obj.mid = myId + "-" + (++msgCounter) + "-" + Date.now();
+    try{ client.publish(topic, JSON.stringify(obj), { qos: qos == null ? 1 : qos }); }catch(e){}
+  }
+  function sendGame(obj){
+    if(!matched) return;
+    obj.matchId = matched.matchId;
+    publish(gameTopic(matched.matchId), obj, 1);
+  }
+
+  /* ---- 接続 ---- */
+  var connectWaiters = [];
+  function ensureConnected(cb){
+    if(connected){ cb(true); return; }
+    connectWaiters.push(cb);
+    if(connecting) return;
+    if(typeof window.mqtt === "undefined"){
+      flushWaiters(false);
+      return;
+    }
+    connecting = true;
+    tryBroker(0);
+  }
+  function flushWaiters(ok){
+    connecting = false;
+    var w = connectWaiters; connectWaiters = [];
+    w.forEach(function(cb){ cb(ok); });
+  }
+  function tryBroker(idx){
+    if(idx >= BROKERS.length){ flushWaiters(false); return; }
+    brokerIdx = idx;
+    var settled = false;
+    var c;
+    try{
+      c = window.mqtt.connect(BROKERS[idx], {
+        clientId: "geister-" + myId + "-" + genCode(6),
+        clean: true,
+        connectTimeout: 7000,
+        reconnectPeriod: 0,
+        keepalive: 30,
+        will: {
+          topic: lobbyTopic(),
+          payload: JSON.stringify({ v:1, type:"cancel", from:myId, mid:myId+"-will" }),
+          qos: 0, retain: false
+        }
+      });
+    }catch(e){ tryBroker(idx+1); return; }
+    client = c;
+    var timer = setTimeout(function(){
+      if(settled) return; settled = true;
+      try{ c.end(true); }catch(e){}
+      tryBroker(idx+1);
+    }, 8000);
+    c.on("connect", function(){
+      if(!settled){
+        settled = true;
+        clearTimeout(timer);
+        connected = true;
+        c.options.reconnectPeriod = 3000; // 以後は自動再接続
+        c.subscribe(inboxTopic(myId), { qos:1 });
+        if(searching) c.subscribe(lobbyTopic(), { qos:0 });
+        if(matched) c.subscribe(gameTopic(matched.matchId), { qos:1 });
+        flushWaiters(true);
+      } else {
+        // 再接続
+        connected = true;
+        toast("通信が復旧しました");
+        if(matched){
+          sendGame({ type:"hello" });
+          sendGame({ type:"sync-request" });
+        }
+        if(searching) announceSeek();
+      }
+    });
+    c.on("message", function(topic, payload){
+      var msg;
+      try{ msg = JSON.parse(payload.toString()); }catch(e){ return; }
+      if(!msg || msg.from === myId) return;
+      if(msg.mid){
+        if(seenMsgIds[msg.mid]) return;
+        seenMsgIds[msg.mid] = 1;
+        if(Object.keys(seenMsgIds).length > 400) seenMsgIds = {};
+      }
+      route(topic, msg);
+    });
+    c.on("offline", function(){ connected = false; });
+    c.on("close", function(){ connected = false; });
+    c.on("error", function(){
+      if(!settled){
+        settled = true;
+        clearTimeout(timer);
+        try{ c.end(true); }catch(e){}
+        tryBroker(idx+1);
+      }
+    });
+  }
+
+  /* ---- マッチング検索 ---- */
+  var TIPS = [
+    "<b>コツ：</b>赤いオバケを青のふりして出口へ突っ込ませると、相手は捕まえるかどうか迷います。",
+    "<b>コツ：</b>青を全部後ろに固めると、前の赤を捕まえられて一気に不利になることも。混ぜるのが基本です。",
+    "<b>コツ：</b>相手が出口へ急ぐオバケは青の可能性大。ただしブラフの赤かもしれません。",
+    "<b>コツ：</b>自分の赤が3体捕まったら、あと1体捕まえさせれば勝ち。堂々と突っ込みましょう。",
+    "<b>コツ：</b>相手の青を3体捕まえたら、残り1体が本命。怪しい動きを見逃さないで。"
+  ];
+  function announceSeek(){
+    publish(lobbyTopic(), { type:"seek" }, 0);
+  }
+  function startSearch(){
+    G.mode = "online";
+    G.myName = myName();
+    showView("search");
+    $("search-status").innerHTML = "接続しています<span class=\"dots\"></span>";
+    $("search-sub").innerHTML = "マッチング用のサーバーにつないでいます。";
+    $("search-timer").textContent = "00:00";
+    var tipIdx = rand(TIPS.length);
+    $("search-tip").innerHTML = TIPS[tipIdx];
+    clearInterval(tipTimer);
+    tipTimer = setInterval(function(){
+      tipIdx = (tipIdx + 1) % TIPS.length;
+      $("search-tip").innerHTML = TIPS[tipIdx];
+    }, 7000);
+    ensureConnected(function(ok){
+      if(G.view !== "search") return;
+      if(!ok){
+        $("search-status").textContent = "接続できませんでした";
+        $("search-sub").innerHTML = "通信環境を確認して、もう一度お試しください。<br />CPU戦はそのまま遊べます。";
+        return;
+      }
+      beginSeeking();
+    });
+  }
+  function beginSeeking(){
+    searching = true;
+    proposingTo = null; proposalMatchId = null;
+    searchStart = Date.now();
+    client.subscribe(lobbyTopic(), { qos:0 });
+    $("search-status").innerHTML = "対戦相手を探しています<span class=\"dots\"></span>";
+    $("search-sub").innerHTML = "同じく相手を探している人が現れたら、自動で対戦が始まります。<br />この画面を開いたままお待ちください。URLを友達に送って、同時に探すのもおすすめです。";
+    announceSeek();
+    clearInterval(seekTimer);
+    seekTimer = setInterval(announceSeek, 1800);
+    clearInterval(elapsedTimer);
+    elapsedTimer = setInterval(function(){
+      var s = Math.floor((Date.now() - searchStart) / 1000);
+      var mm = String(Math.floor(s/60)).padStart(2,"0");
+      var ss = String(s%60).padStart(2,"0");
+      $("search-timer").textContent = mm + ":" + ss;
+      if(s === 45){
+        $("search-sub").innerHTML = "まだ相手が見つかりません。URLを友達に送って同時に「対戦相手を探す」を押すと、すぐマッチングします。";
+      }
+    }, 500);
+  }
+  function stopSeeking(announceCancel){
+    if(searching && announceCancel) publish(lobbyTopic(), { type:"cancel" }, 0);
+    searching = false;
+    clearInterval(seekTimer); clearInterval(elapsedTimer); clearInterval(tipTimer);
+    clearTimeout(proposalTimer);
+    if(client && connected) client.unsubscribe(lobbyTopic());
+  }
+  function cancelSearch(toCpu){
+    if(proposingTo){
+      publish(inboxTopic(proposingTo), { type:"proposal-cancel", matchId:proposalMatchId }, 1);
+      proposingTo = null; proposalMatchId = null;
+    }
+    stopSeeking(true);
+    if(toCpu) startCpu(); else showView("home");
+  }
+  function maybePropose(otherId){
+    if(!searching || proposingTo || matched) return;
+    if(myId > otherId) return; // IDの小さい側が申し込む（衝突回避）
+    if(cooldownUntil[otherId] && Date.now() < cooldownUntil[otherId]) return;
+    proposingTo = otherId;
+    proposalMatchId = genCode(10);
+    publish(inboxTopic(otherId), { type:"proposal", matchId:proposalMatchId }, 1);
+    clearTimeout(proposalTimer);
+    proposalTimer = setTimeout(function(){
+      if(proposingTo === otherId){
+        cooldownUntil[otherId] = Date.now() + 5000;
+        proposingTo = null; proposalMatchId = null;
+      }
+    }, 6000);
+  }
+
+  /* ---- コードで対戦 ---- */
+  function openCodeView(){
+    G.mode = "code";
+    G.myName = myName();
+    showView("code");
+    $("my-code").textContent = myId;
+    $("code-host-status").textContent = "接続しています…";
+    $("invite-box").hidden = true;
+    ensureConnected(function(ok){
+      if(G.view !== "code") return;
+      $("code-host-status").textContent = ok
+        ? "申し込みを待っています。相手があなたのコードを入力すると、ここに表示されます。"
+        : "接続できませんでした。通信環境を確認して開き直してください。";
+    });
+  }
+  function joinByCode(){
+    var code = ($("code-input").value || "").trim().toUpperCase();
+    if(code.length !== 6){ toast("6文字のコードを入力してください"); return; }
+    if(code === myId){ toast("それはあなたのコードです"); return; }
+    $("code-join-status").textContent = "接続しています…";
+    ensureConnected(function(ok){
+      if(!ok){ $("code-join-status").textContent = "接続できませんでした。もう一度お試しください。"; return; }
+      var matchId = genCode(10);
+      waitingInvite = { code:code, matchId:matchId, timer:null };
+      publish(inboxTopic(code), { type:"invite", matchId:matchId }, 1);
+      $("code-join-status").innerHTML = "コード <b>" + esc(code) + "</b> の相手に申し込みました。相手が「対戦を受ける」を押すと始まります…";
+      waitingInvite.timer = setTimeout(function(){
+        if(waitingInvite && waitingInvite.matchId === matchId){
+          waitingInvite = null;
+          $("code-join-status").textContent = "返事がありませんでした。コードが合っているか、相手の画面が開いているか確認してください。";
+        }
+      }, 40000);
+    });
+  }
+
+  /* ---- 対戦開始（オンライン共通） ---- */
+  function enterMatch(matchId, oppId, oppName, side){
+    matched = { matchId:matchId, oppId:oppId };
+    G.mySide = side;
+    G.oppName = (oppName || "相手").slice(0,12);
+    G.myName = myName();
+    lastOppSeen = Date.now();
+    disconnectShownAt = 0;
+    if(client && connected) client.subscribe(gameTopic(matchId), { qos:1 });
+    sndMatch();
+    toast(G.oppName + "さんとマッチングしました！");
+    beginSetup();
+    sendGame({ type:"hello" });
+    startHeartbeat();
+  }
+  function leaveMatch(sendLeave){
+    if(matched && sendLeave) sendGame({ type:"leave" });
+    if(matched && client && connected) client.unsubscribe(gameTopic(matched.matchId));
+    matched = null;
+    clearInterval(heartbeatTimer);
+  }
+  function startHeartbeat(){
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(function(){
+      if(!matched) return;
+      sendGame({ type:"ping" });
+      var silent = Date.now() - lastOppSeen;
+      if(G.phase === "playing" && silent > 20000 && Date.now() - disconnectShownAt > 30000){
+        disconnectShownAt = Date.now();
+        $("disconnect-text").textContent =
+          (G.oppName || "相手") + "からの応答が" + Math.floor(silent/1000) + "秒ありません。接続が切れている可能性があります。";
+        $("disconnect-box").hidden = false;
+      }
+    }, 4000);
+  }
+
+  /* ---- メッセージ受信 ---- */
+  function route(topic, msg){
+    if(topic === lobbyTopic()){
+      if(msg.type === "seek" && searching) maybePropose(msg.from);
+      return;
+    }
+    if(topic === inboxTopic(myId)){ routeInbox(msg); return; }
+    if(matched && topic === gameTopic(matched.matchId)) routeGame(msg);
+  }
+  function routeInbox(msg){
+    if(msg.type === "proposal"){
+      if(searching && !proposingTo && !matched){
+        var matchId = msg.matchId, oppId = msg.from, oppName = msg.name;
+        stopSeeking(true);
+        publish(inboxTopic(oppId), { type:"accept", matchId:matchId }, 1);
+        enterMatch(matchId, oppId, oppName, "north");
+      } else {
+        publish(inboxTopic(msg.from), { type:"decline", matchId:msg.matchId }, 1);
+      }
+    }
+    else if(msg.type === "accept"){
+      if(searching && proposingTo === msg.from && proposalMatchId === msg.matchId){
+        var mid = msg.matchId;
+        proposingTo = null; proposalMatchId = null;
+        stopSeeking(true);
+        enterMatch(mid, msg.from, msg.name, "south");
+      } else {
+        publish(inboxTopic(msg.from), { type:"abort", matchId:msg.matchId }, 1);
+      }
+    }
+    else if(msg.type === "decline" || msg.type === "proposal-cancel"){
+      if(proposingTo === msg.from){
+        cooldownUntil[msg.from] = Date.now() + 5000;
+        proposingTo = null; proposalMatchId = null;
+        clearTimeout(proposalTimer);
+      }
+    }
+    else if(msg.type === "abort"){
+      if(matched && matched.matchId === msg.matchId && (G.phase === "setup" || G.phase === "waiting")){
+        leaveMatch(false);
+        toast("相手との接続が成立しませんでした。もう一度探します");
+        if(G.mode === "code") openCodeView(); else startSearch();
+      }
+    }
+    else if(msg.type === "invite"){
+      if(G.view === "code" && !matched){
+        pendingInvite = { from:msg.from, name:msg.name, matchId:msg.matchId };
+        $("invite-text").textContent = (msg.name || "相手") + "さんから対戦の申し込みが届きました";
+        $("invite-box").hidden = false;
+        sndMatch();
+      } else {
+        publish(inboxTopic(msg.from), { type:"invite-decline", matchId:msg.matchId }, 1);
+      }
+    }
+    else if(msg.type === "invite-accept"){
+      if(waitingInvite && waitingInvite.code === msg.from && waitingInvite.matchId === msg.matchId){
+        clearTimeout(waitingInvite.timer);
+        var mid2 = waitingInvite.matchId;
+        waitingInvite = null;
+        enterMatch(mid2, msg.from, msg.name, "south");
+      }
+    }
+    else if(msg.type === "invite-decline"){
+      if(waitingInvite && waitingInvite.code === msg.from){
+        clearTimeout(waitingInvite.timer);
+        waitingInvite = null;
+        $("code-join-status").textContent = "相手に断られました。もう一度申し込むか、別のコードを入力してください。";
+      }
+    }
+  }
+
+  function publicSnapshot(){
+    return {
+      ghosts: G.ghosts.map(function(g){
+        return { id:g.id, side:g.side, x:g.x, y:g.y,
+                 captured:!!g.captured, escaped:!!g.escaped,
+                 color: (g.captured || g.escaped) ? g.color : null };
+      }),
+      turn: G.turn, moveCount: G.moveCount, phase: G.phase,
+      myReady: G.myReady,
+      myPositions: G.myReady ? G.ghosts.filter(function(g){ return g.side===G.mySide; })
+        .map(function(g){ return {x:g.x, y:g.y}; }) : null
+    };
+  }
+  function routeGame(msg){
+    if(!matched || msg.from !== matched.oppId) return;
+    lastOppSeen = Date.now();
+    $("disconnect-box").hidden = true;
+    var oppSide = otherSide(G.mySide);
+
+    if(msg.type === "ping") return;
+    if(msg.type === "hello"){
+      if(G.myReady && G.phase === "waiting") sendReady();
+      return;
+    }
+    if(msg.type === "sync-request"){
+      sendGame({ type:"sync-state", state:publicSnapshot() });
+      return;
+    }
+    if(msg.type === "sync-state" && msg.state){
+      applySync(msg.state);
+      return;
+    }
+    if(msg.type === "ready"){
+      G.oppReady = true;
+      G.oppPositions = msg.positions;
+      if(G.myReady && G.phase === "waiting"){
+        createOppGhosts(msg.positions, null);
+        startPlaying();
+      } else {
+        render();
+      }
+      return;
+    }
+    if(msg.type === "move"){
+      if(G.phase !== "playing") return;
+      var ghost = findGhost(msg.ghostId);
+      if(!ghost || ghost.side !== oppSide) return;
+      var fromLabel = coordLabel(ghost);
+      if(msg.escape){
+        applyMove(oppSide, msg.ghostId, null, true);
+        ghost.color = "good";
+        addLog("<b>" + esc(G.oppName) + "</b>　" + fromLabel + " から青いオバケが脱出！");
+        setGameOver(oppSide, "相手の青いオバケに出口から脱出されました");
+        return;
+      }
+      var captured = applyMove(oppSide, msg.ghostId, msg.to, false);
+      sndMove();
+      if(captured){
+        sndCapture();
+        // 自分の駒なので色を相手へ知らせる
+        sendGame({ type:"reveal", ghostId:captured.id, color:captured.color });
+        addLog("<b>" + esc(G.oppName) + "</b>　" + fromLabel + "→" + coordLabel(msg.to)
+          + "　あなたの" + colorName(captured.color) + "いオバケを捕獲");
+        var win = checkCaptureWin();
+        if(win){ setGameOver(win.winner, win.reason); return; }
+      } else {
+        addLog("<b>" + esc(G.oppName) + "</b>　" + fromLabel + "→" + coordLabel(msg.to));
+      }
+      G.turn = G.mySide;
+      render();
+      return;
+    }
+    if(msg.type === "reveal"){
+      var cg = findGhost(msg.ghostId);
+      if(cg && cg.captured){
+        cg.color = msg.color;
+        addLog("捕まえたオバケは<b>" + colorName(msg.color) + "いオバケ</b>でした");
+        G.pendingReveal = false;
+        var win2 = checkCaptureWin();
+        if(win2){ setGameOver(win2.winner, win2.reason); return; }
+        render();
+      }
+      return;
+    }
+    if(msg.type === "reveal-all" && msg.colors){
+      Object.keys(msg.colors).forEach(function(id){
+        var g = findGhost(id);
+        if(g && g.side === oppSide) g.color = msg.colors[id];
+      });
+      render();
+      return;
+    }
+    if(msg.type === "resign"){
+      if(G.phase === "playing" || G.phase === "waiting" || G.phase === "setup")
+        setGameOver(G.mySide, "相手が投了しました");
+      return;
+    }
+    if(msg.type === "leave"){
+      if(G.phase === "playing"){
+        $("disconnect-text").textContent = (G.oppName || "相手") + "が対戦を離れました。";
+        $("disconnect-box").hidden = false;
+        disconnectShownAt = Date.now();
+      } else if(G.phase === "setup" || G.phase === "waiting"){
+        leaveMatch(false);
+        toast("相手が離れてしまいました");
+        if(G.mode === "code") openCodeView(); else startSearch();
+      }
+      return;
+    }
+    if(msg.type === "rematch"){
+      G.oppRematch = true;
+      if(G.myRematch){ doRematchReset(); }
+      else {
+        toast((G.oppName || "相手") + "さんが再戦を希望しています");
+        $("btn-modal-rematch").textContent = "再戦を受ける";
+        render();
+      }
+      return;
+    }
+  }
+  function applySync(state){
+    // 相手の公開情報で盤面を同期（自分の駒の色は保持）
+    if(state.myReady && !G.oppReady && state.myPositions){
+      G.oppReady = true;
+      G.oppPositions = state.myPositions;
+      if(G.myReady && G.phase === "waiting"){
+        createOppGhosts(state.myPositions, null);
+        startPlaying();
+      }
+    }
+    if(G.phase === "playing" && state.moveCount > G.moveCount && state.ghosts){
+      state.ghosts.forEach(function(sg){
+        var g = findGhost(sg.id);
+        if(!g) return;
+        g.x = sg.x; g.y = sg.y; g.captured = sg.captured; g.escaped = sg.escaped;
+        if(sg.color && g.side !== G.mySide) g.color = sg.color;
+      });
+      G.turn = state.turn;
+      G.moveCount = state.moveCount;
+      G.pendingReveal = false;
+      G.selectedId = null;
+      var win = checkCaptureWin();
+      if(win){ setGameOver(win.winner, win.reason); return; }
+      render();
+    }
+  }
+  function sendReady(){
+    var positions = G.ghosts.filter(function(g){ return g.side === G.mySide; })
+      .sort(function(a,b){ return a.id < b.id ? -1 : 1; })
+      .map(function(g){ return {x:g.x, y:g.y}; });
+    sendGame({ type:"ready", positions:positions });
+  }
+  function confirmOnlineSetup(){
+    createMyGhosts();
+    G.myReady = true;
+    sendReady();
+    if(G.oppReady && G.oppPositions){
+      createOppGhosts(G.oppPositions, null);
+      startPlaying();
+    } else {
+      G.phase = "waiting";
+      render();
+    }
+  }
+  function doRematchReset(){
+    G.mySide = otherSide(G.mySide); // 先手を交代
+    beginSetup();
+    sendGame({ type:"hello" });
+    toast("再戦です。配置を決めてください");
+  }
+  function requestRematch(){
+    if(G.mode === "cpu"){ beginSetup(); return; }
+    if(!matched){ showView("home"); return; }
+    G.myRematch = true;
+    sendGame({ type:"rematch" });
+    $("result-modal").hidden = true;
+    if(G.oppRematch) doRematchReset();
+    else render();
+  }
+  function resign(){
+    if(G.mode !== "cpu") sendGame({ type:"resign" });
+    setGameOver(otherSide(G.mySide), "あなたが投了しました");
+  }
+  function goHome(){
+    if(searching) cancelSearch(false);
+    if(matched) leaveMatch(true);
+    waitingInvite = null; pendingInvite = null;
+    G.phase = "idle";
+    $("result-modal").hidden = true;
+    showView("home");
+  }
+
+  window.addEventListener("beforeunload", function(){
+    if(searching) publish(lobbyTopic(), { type:"cancel" }, 0);
+    if(matched) sendGame({ type:"leave" });
+  });
+
+  return {
+    myId: myId,
+    startSearch: startSearch,
+    cancelSearch: cancelSearch,
+    openCodeView: openCodeView,
+    joinByCode: joinByCode,
+    confirmOnlineSetup: confirmOnlineSetup,
+    requestRematch: requestRematch,
+    resign: resign,
+    goHome: goHome,
+    sendGame: sendGame,
+    acceptInvite: function(){
+      if(!pendingInvite) return;
+      var inv = pendingInvite; pendingInvite = null;
+      $("invite-box").hidden = true;
+      publish(inboxTopic(inv.from), { type:"invite-accept", matchId:inv.matchId }, 1);
+      enterMatch(inv.matchId, inv.from, inv.name, "north");
+    },
+    declineInvite: function(){
+      if(!pendingInvite) return;
+      publish(inboxTopic(pendingInvite.from), { type:"invite-decline", matchId:pendingInvite.matchId }, 1);
+      pendingInvite = null;
+      $("invite-box").hidden = true;
+    },
+    revealAll: function(){
+      var colors = {};
+      G.ghosts.forEach(function(g){ if(g.side === G.mySide) colors[g.id] = g.color; });
+      sendGame({ type:"reveal-all", colors:colors });
+    },
+    isMatched: function(){ return !!matched; }
+  };
+})();
+
+/* ================= イベント ================= */
+function soundIcon(){
+  return G.soundOn
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+}
+function twoStep(btn, label, action){
+  if(btn.dataset.armed === "1"){
+    btn.dataset.armed = "";
+    btn.textContent = label;
+    action();
+  } else {
+    btn.dataset.armed = "1";
+    btn.textContent = "本当に？ もう一度タップ";
+    setTimeout(function(){
+      if(btn.dataset.armed === "1"){ btn.dataset.armed = ""; btn.textContent = label; }
+    }, 3000);
+  }
+}
+function init(){
+  $("btn-sound").innerHTML = soundIcon();
+  $("btn-sound").addEventListener("click", function(){
+    G.soundOn = !G.soundOn;
+    $("btn-sound").innerHTML = soundIcon();
+    if(G.soundOn) beep(760,.1,0,"triangle");
+    toast(G.soundOn ? "効果音オン" : "効果音オフ");
+  });
+
+  document.querySelectorAll("[data-diff]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      G.difficulty = btn.dataset.diff;
+      document.querySelectorAll("[data-diff]").forEach(function(b){
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+    });
+  });
+  $("btn-cpu").addEventListener("click", function(){ beep(660,.1,0,"triangle"); startCpu(); });
+  $("btn-match").addEventListener("click", function(){ beep(660,.1,0,"triangle"); Net.startSearch(); });
+  $("name-input").addEventListener("keydown", function(e){
+    if(e.key === "Enter") Net.startSearch();
+  });
+  $("btn-cancel-search").addEventListener("click", function(){ Net.cancelSearch(false); });
+  $("btn-search-cpu").addEventListener("click", function(){ Net.cancelSearch(true); });
+
+  $("btn-code-mode").addEventListener("click", function(){ Net.openCodeView(); });
+  $("btn-code-back").addEventListener("click", function(){ showView("home"); });
+  $("btn-join-code").addEventListener("click", function(){ Net.joinByCode(); });
+  $("code-input").addEventListener("keydown", function(e){
+    if(e.key === "Enter") Net.joinByCode();
+  });
+  $("code-input").addEventListener("input", function(e){
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  });
+  $("btn-copy-code").addEventListener("click", function(){
+    var code = Net.myId;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(function(){ toast("コードをコピーしました"); },
+        function(){ toast("コードは " + code + " です"); });
+    } else {
+      toast("コードは " + code + " です");
+    }
+  });
+  $("btn-accept-invite").addEventListener("click", function(){ Net.acceptInvite(); });
+  $("btn-decline-invite").addEventListener("click", function(){ Net.declineInvite(); });
+
+  $("board").addEventListener("click", function(e){
+    var cell = e.target.closest ? e.target.closest(".cell") : null;
+    if(!cell) return;
+    onBoardCell({ x:parseInt(cell.dataset.x,10), y:parseInt(cell.dataset.y,10) });
+  });
+  document.querySelectorAll("[data-preset]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      if(G.phase === "setup") applyPreset(btn.dataset.preset);
+    });
+  });
+  $("btn-start-game").addEventListener("click", function(){
+    if(G.phase !== "setup") return;
+    beep(784,.12,0,"triangle");
+    if(G.mode === "cpu") confirmCpuSetup();
+    else Net.confirmOnlineSetup();
+  });
+  $("btn-escape").addEventListener("click", function(){
+    var sel = G.selectedId ? findGhost(G.selectedId) : null;
+    if(sel && canEscape(sel) && G.turn === G.mySide && !G.pendingReveal)
+      doMyMove(sel, null, true);
+  });
+  $("btn-undo").addEventListener("click", undoCpu);
+  $("btn-resign").addEventListener("click", function(){
+    twoStep($("btn-resign"), "投了する", function(){ Net.resign(); });
+  });
+  $("btn-home").addEventListener("click", function(){
+    if(G.phase === "playing"){
+      toast("対戦中です。もう一度押すとホームに戻ります" + (G.mode === "cpu" ? "" : "（相手に離脱が伝わります）"));
+      if($("btn-home").dataset.armed === "1"){ $("btn-home").dataset.armed = ""; Net.goHome(); }
+      else {
+        $("btn-home").dataset.armed = "1";
+        setTimeout(function(){ $("btn-home").dataset.armed = ""; }, 3000);
+      }
+    } else {
+      Net.goHome();
+    }
+  });
+  $("btn-rematch").addEventListener("click", function(){ Net.requestRematch(); });
+  $("btn-modal-rematch").addEventListener("click", function(){ Net.requestRematch(); });
+  $("btn-result-home").addEventListener("click", function(){ Net.goHome(); });
+  $("btn-modal-home").addEventListener("click", function(){ Net.goHome(); });
+  $("btn-modal-close").addEventListener("click", function(){ $("result-modal").hidden = true; });
+  $("btn-claim-win").addEventListener("click", function(){
+    $("disconnect-box").hidden = true;
+    setGameOver(G.mySide, "相手の接続が切れたため勝利となりました");
+  });
+  $("btn-wait-opp").addEventListener("click", function(){
+    $("disconnect-box").hidden = true;
+  });
+}
+init();
+
+/* デバッグ・動作確認用フック */
+window.__geister = {
+  G: G, Net: Net,
+  startCpu: startCpu, confirmCpuSetup: confirmCpuSetup,
+  doMyMove: doMyMove, findGhost: findGhost, applyPreset: applyPreset
+};
+})();
+</script>
+</body>
+</html>
