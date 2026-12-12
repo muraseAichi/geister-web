@@ -208,10 +208,18 @@
     --board-w:min(620px, calc(100dvh - 222px - var(--safe-top) - var(--safe-bottom)))}
   .board-wrap{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:0}
   .player-strip{width:min(100%,var(--board-w)); display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px}
-  .player-strip .who{display:flex; align-items:center; gap:8px}
+  .player-strip .who{display:flex; align-items:center; gap:8px; min-width:0}
+  .player-strip .who > span:last-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .player-strip .dot{width:12px; height:12px; border-radius:50%; background:var(--unknown); flex:none}
   .player-strip.active .dot{background:var(--teal); box-shadow:0 0 0 4px rgba(13,122,133,.22)}
-  .player-strip .counts{margin-left:auto; color:var(--muted); font-size:12.5px; font-weight:500; text-align:right}
+  .player-strip .counts{margin-left:auto; flex:none; display:inline-flex; align-items:center; gap:6px;
+    color:var(--muted); font-size:12.5px; font-weight:700; text-align:right; white-space:nowrap}
+  .capture-chip{display:inline-flex; align-items:center; gap:2px; padding:1px 7px 1px 3px;
+    border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--ink);
+    font-variant-numeric:tabular-nums; line-height:1.35}
+  .capture-chip svg{width:17px; height:17px; flex:none}
+  .capture-chip b{font-size:13.5px; font-weight:900}
+  .capture-chip .cap-total{color:var(--muted); font-size:11px; font-weight:700}
   .board{
     width:min(100%,var(--board-w)); aspect-ratio:1; display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
     gap:5px; padding:12px; border-radius:22px; background:var(--board-frame);
@@ -363,8 +371,12 @@
       .board{width:min(100cqw, calc(100cqh - 58px))}
       .player-strip{width:min(100cqw, calc(100cqh - 58px))}
     }
-    .player-strip{font-size:13px}
-    .player-strip .counts{font-size:11.5px}
+    .player-strip{font-size:13px; gap:7px}
+    .player-strip .counts{font-size:11.5px; gap:4px}
+    .player-strip .remain{display:none}
+    .capture-chip{padding:0 6px 0 2px}
+    .capture-chip svg{width:16px; height:16px}
+    .capture-chip b{font-size:13px}
     .coord-note{display:none}
     .info-modal .coord-note{display:block}
     .board{gap:4px; padding:8px; border-radius:18px}
@@ -1009,18 +1021,36 @@ function renderPanels(){
   $("strip-me-name").textContent = "あなた" + (G.myName ? "（" + G.myName + "）" : "");
   $("strip-opp").classList.toggle("active", G.phase==="playing" && G.turn===oppSide);
   $("strip-me").classList.toggle("active", G.phase==="playing" && G.turn===G.mySide);
-  function counts(side){
-    var alive = G.ghosts.filter(function(g){ return g.side===side && !g.captured && !g.escaped; }).length;
-    if(G.phase==="setup"||G.phase==="waiting") return "配置中";
-    return "残り " + alive + " 体";
+  /* 各プレイヤー欄に、その人が「取った」青・赤の数を常時表示する */
+  function captureSummary(takerSide, takerLabel){
+    var victimSide = otherSide(takerSide);
+    var blue = capturedCount(victimSide, "good");
+    var red = capturedCount(victimSide, "bad");
+    var alive = G.ghosts.filter(function(g){
+      return g.side===takerSide && !g.captured && !g.escaped;
+    }).length;
+    return {
+      html: '<span class="remain">残り' + alive + '体</span>'
+        + '<span>取った</span>'
+        + '<span class="capture-chip" title="取った青いオバケ">' + ghostSVG("good")
+        +   '青<b>' + blue + '</b><span class="cap-total">/4</span></span>'
+        + '<span class="capture-chip" title="取った赤いオバケ">' + ghostSVG("bad")
+        +   '赤<b>' + red + '</b><span class="cap-total">/4</span></span>',
+      label: takerLabel + "が取ったのは青" + blue + "体、赤" + red + "体。残り" + alive + "体"
+    };
   }
-  $("strip-opp-counts").textContent = counts(oppSide)
-    + "／青を捕獲 " + capturedCount(oppSide,"good") + "・赤を捕獲 " + capturedCount(oppSide,"bad");
-  $("strip-me-counts").textContent = counts(G.mySide)
-    + "／青を捕獲 " + capturedCount(G.mySide,"good") + "・赤を捕獲 " + capturedCount(G.mySide,"bad");
   if(G.phase==="setup"||G.phase==="waiting"){
     $("strip-opp-counts").textContent = G.oppReady ? "配置完了" : "配置中…";
     $("strip-me-counts").textContent = G.myReady ? "配置完了" : "配置中…";
+    $("strip-opp-counts").removeAttribute("aria-label");
+    $("strip-me-counts").removeAttribute("aria-label");
+  } else {
+    var oppSummary = captureSummary(oppSide, G.oppName || "相手");
+    var mySummary = captureSummary(G.mySide, "あなた");
+    $("strip-opp-counts").innerHTML = oppSummary.html;
+    $("strip-opp-counts").setAttribute("aria-label", oppSummary.label);
+    $("strip-me-counts").innerHTML = mySummary.html;
+    $("strip-me-counts").setAttribute("aria-label", mySummary.label);
   }
 }
 function setStatus(text, pulsing){
