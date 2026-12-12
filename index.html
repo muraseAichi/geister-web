@@ -214,12 +214,14 @@
   .player-strip.active .dot{background:var(--teal); box-shadow:0 0 0 4px rgba(13,122,133,.22)}
   .player-strip .counts{margin-left:auto; flex:none; display:inline-flex; align-items:center; gap:6px;
     color:var(--muted); font-size:12.5px; font-weight:700; text-align:right; white-space:nowrap}
-  .capture-chip{display:inline-flex; align-items:center; gap:2px; padding:1px 7px 1px 3px;
-    border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--ink);
-    font-variant-numeric:tabular-nums; line-height:1.35}
-  .capture-chip svg{width:17px; height:17px; flex:none}
-  .capture-chip b{font-size:13.5px; font-weight:900}
-  .capture-chip .cap-total{color:var(--muted); font-size:11px; font-weight:700}
+  /* 捕獲表示：青4枠・赤4枠のお化けアイコンを並べ、取った分だけ色濃く出す */
+  .capture-icons{display:inline-flex; align-items:center; gap:9px; padding:2px 9px;
+    border:1px solid var(--line); border-radius:999px; background:var(--panel)}
+  .cap-group{display:inline-flex; align-items:center; gap:1px}
+  .cap-icon{display:inline-flex; width:20px; height:20px; flex:none}
+  .cap-icon svg{width:100%; height:100%}
+  .cap-icon.on{filter:drop-shadow(0 2px 3px rgba(10,30,42,.30))}
+  .cap-icon.off{opacity:.2; filter:grayscale(.55)}
   .board{
     width:min(100%,var(--board-w)); aspect-ratio:1; display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
     gap:5px; padding:12px; border-radius:22px; background:var(--board-frame);
@@ -323,26 +325,31 @@
     .game-layout{grid-template-columns:minmax(0,1fr) 262px; gap:12px}
   }
   @media (max-width:640px){
-    .app{padding:calc(10px + var(--safe-top)) calc(12px + var(--safe-right))
-                 calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left))}
-    .hero{grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:0 2px}
-    .hero h1{font-size:21px; margin-bottom:5px}
-    .hero p{font-size:12px; line-height:1.6}
+    .app{padding:calc(8px + var(--safe-top)) calc(12px + var(--safe-right))
+                 calc(8px + var(--safe-bottom)) calc(12px + var(--safe-left))}
+    /* ホームはルールボタンまで1画面に収める（実機のsafe-area込みでも切れないよう圧縮） */
+    .hero{grid-template-columns:minmax(0,1fr) auto; gap:6px; padding:0 2px}
+    .hero h1{font-size:20px; line-height:1.28; margin-bottom:4px}
+    .hero p{font-size:11.5px; line-height:1.55}
     .hero-ghosts{justify-content:flex-end}
-    .hero-ghosts svg{width:34px} .hero-ghosts .mid{width:43px; margin-bottom:8px}
-    .modes{gap:10px; margin-top:12px}
-    .card{padding:13px; gap:8px; border-radius:16px}
-    .card h2{font-size:16px; gap:7px}
-    .card h2 svg{width:20px; height:20px}
-    .card p{font-size:12px; line-height:1.55}
+    .hero-ghosts svg{width:28px} .hero-ghosts .mid{width:36px; margin-bottom:6px}
+    .modes{gap:8px; margin-top:9px}
+    .card{padding:11px 12px; gap:7px; border-radius:16px}
+    .card h2{font-size:15.5px; gap:7px}
+    .card h2 svg{width:19px; height:19px}
+    .card p{font-size:11.5px; line-height:1.5}
     .card:not(.online) p{display:none}
-    .name-row input{min-height:44px; padding:9px 12px}
-    .btn{padding:11px 16px; font-size:15px}
-    .card .btn{padding:11px 8px; font-size:14.5px; white-space:nowrap}
-    .seg button{font-size:12px; padding:7px 1px; min-height:38px; white-space:nowrap}
-    .rules-btn{margin-top:10px; padding:13px 16px; border-radius:16px; min-height:58px}
-    .rules-btn .rb-title{font-size:16.5px}
-    .rules-btn .rb-sub{font-size:12.5px}
+    .name-row{gap:4px}
+    .name-row label{font-size:12px}
+    .name-row input{min-height:42px; padding:8px 12px}
+    .fine{font-size:11px !important; line-height:1.45 !important}
+    .btn{padding:10px 16px; font-size:15px}
+    .card .btn{padding:10px 8px; font-size:14.5px; white-space:nowrap}
+    .seg{padding:3px}
+    .seg button{font-size:12px; padding:6px 1px; min-height:36px; white-space:nowrap}
+    .rules-btn{margin-top:8px; padding:10px 14px; border-radius:16px; min-height:52px}
+    .rules-btn .rb-title{font-size:15.5px}
+    .rules-btn .rb-sub{font-size:11.5px; line-height:1.45; margin-top:1px}
     .win-grid{grid-template-columns:1fr}
     .modal-back{padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right))
                  calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))}
@@ -374,9 +381,8 @@
     .player-strip{font-size:13px; gap:7px}
     .player-strip .counts{font-size:11.5px; gap:4px}
     .player-strip .remain{display:none}
-    .capture-chip{padding:0 6px 0 2px}
-    .capture-chip svg{width:16px; height:16px}
-    .capture-chip b{font-size:13px}
+    .capture-icons{gap:7px; padding:1px 7px}
+    .cap-icon{width:18px; height:18px}
     .coord-note{display:none}
     .info-modal .coord-note{display:block}
     .board{gap:4px; padding:8px; border-radius:18px}
@@ -1021,7 +1027,16 @@ function renderPanels(){
   $("strip-me-name").textContent = "あなた" + (G.myName ? "（" + G.myName + "）" : "");
   $("strip-opp").classList.toggle("active", G.phase==="playing" && G.turn===oppSide);
   $("strip-me").classList.toggle("active", G.phase==="playing" && G.turn===G.mySide);
-  /* 各プレイヤー欄に、その人が「取った」青・赤の数を常時表示する */
+  /* 各プレイヤー欄に、その人が「取った」青・赤をアイコンの数で常時表示する。
+     青4枠・赤4枠を並べ、取った分だけ色濃く、まだの分は薄く出す（状況確認のトレイと同じ見せ方） */
+  function captureIcons(color, count){
+    var out = '<span class="cap-group">';
+    for(var i=0;i<4;i++){
+      out += '<span class="cap-icon ' + (i < count ? "on" : "off") + '">'
+        + ghostSVG(color) + "</span>";
+    }
+    return out + "</span>";
+  }
   function captureSummary(takerSide, takerLabel){
     var victimSide = otherSide(takerSide);
     var blue = capturedCount(victimSide, "good");
@@ -1032,10 +1047,10 @@ function renderPanels(){
     return {
       html: '<span class="remain">残り' + alive + '体</span>'
         + '<span>取った</span>'
-        + '<span class="capture-chip" title="取った青いオバケ">' + ghostSVG("good")
-        +   '青<b>' + blue + '</b><span class="cap-total">/4</span></span>'
-        + '<span class="capture-chip" title="取った赤いオバケ">' + ghostSVG("bad")
-        +   '赤<b>' + red + '</b><span class="cap-total">/4</span></span>',
+        + '<span class="capture-icons" aria-hidden="true">'
+        +   captureIcons("good", blue)
+        +   captureIcons("bad", red)
+        + '</span>',
       label: takerLabel + "が取ったのは青" + blue + "体、赤" + red + "体。残り" + alive + "体"
     };
   }
@@ -1044,12 +1059,16 @@ function renderPanels(){
     $("strip-me-counts").textContent = G.myReady ? "配置完了" : "配置中…";
     $("strip-opp-counts").removeAttribute("aria-label");
     $("strip-me-counts").removeAttribute("aria-label");
+    $("strip-opp-counts").removeAttribute("role");
+    $("strip-me-counts").removeAttribute("role");
   } else {
     var oppSummary = captureSummary(oppSide, G.oppName || "相手");
     var mySummary = captureSummary(G.mySide, "あなた");
     $("strip-opp-counts").innerHTML = oppSummary.html;
+    $("strip-opp-counts").setAttribute("role", "img");
     $("strip-opp-counts").setAttribute("aria-label", oppSummary.label);
     $("strip-me-counts").innerHTML = mySummary.html;
+    $("strip-me-counts").setAttribute("role", "img");
     $("strip-me-counts").setAttribute("aria-label", mySummary.label);
   }
 }
