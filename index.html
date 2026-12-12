@@ -42,38 +42,51 @@
       --danger:#f0687c;
     }
   }
+  :root{
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    --safe-left:env(safe-area-inset-left,0px);
+    --safe-right:env(safe-area-inset-right,0px);
+  }
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%; height:100%}
   body{
     margin:0; color:var(--ink);
     font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
     background:
       radial-gradient(560px 380px at 88% -60px, var(--bg2), transparent 70%),
       var(--bg);
-    min-height:100dvh;
-    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    height:100dvh; overflow:hidden; overscroll-behavior:none;
   }
   h1,h2,h3,.maru{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif}
   button{font:inherit; cursor:pointer; min-height:40px}
   button:focus-visible, input:focus-visible, [tabindex]:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
-  .app{max-width:1120px; margin:0 auto; padding:20px 16px 48px}
+  /* 1画面固定レイアウト：ステータスバー／Dynamic Island とホームインジケータを避ける */
+  .app{
+    height:100%; max-width:1120px; margin:0 auto;
+    display:flex; flex-direction:column;
+    padding:calc(12px + var(--safe-top)) calc(16px + var(--safe-right))
+            calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  }
+  .app > section{flex:1; min-height:0; display:flex; flex-direction:column}
+  #view-home{justify-content:center}
   [hidden]{display:none !important}
 
   /* ---------- home ---------- */
-  .hero{display:grid; grid-template-columns:1.25fr .75fr; gap:12px; align-items:center; padding:14px 4px 6px}
-  .hero h1{font-size:clamp(27px,5.2vw,44px); line-height:1.28; margin:0 0 10px; font-weight:900; letter-spacing:.01em}
+  .hero{flex:none; display:grid; grid-template-columns:1.25fr .75fr; gap:12px; align-items:center; padding:2px 4px}
+  .hero h1{font-size:clamp(26px,4.4vw,40px); line-height:1.3; margin:0 0 8px; font-weight:900; letter-spacing:.01em}
   .hero h1 .b{color:var(--good)} .hero h1 .r{color:var(--bad)}
-  .hero p{margin:0; color:var(--muted); font-size:15.5px; line-height:1.75; max-width:34em}
+  .hero p{margin:0; color:var(--muted); font-size:14.5px; line-height:1.65; max-width:34em}
   .hero-ghosts{display:flex; justify-content:center; align-items:flex-end; gap:2px}
-  .hero-ghosts svg{width:31%; max-width:118px; height:auto; filter:drop-shadow(0 10px 14px rgba(16,48,66,.22))}
-  .hero-ghosts .mid{width:38%; max-width:146px; margin-bottom:16px}
+  .hero-ghosts svg{width:31%; max-width:102px; height:auto; filter:drop-shadow(0 10px 14px rgba(16,48,66,.22))}
+  .hero-ghosts .mid{width:38%; max-width:126px; margin-bottom:14px}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
   .bob{animation:bob 3.2s ease-in-out infinite}
   .bob2{animation:bob 3.8s ease-in-out .5s infinite}
   .bob3{animation:bob 3.5s ease-in-out 1s infinite}
 
-  .modes{display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:14px; margin-top:22px}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:20px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px}
+  .modes{flex:none; display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:12px; margin-top:16px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:17px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:10px}
   .card h2{margin:0; font-size:20px; font-weight:900; display:flex; align-items:center; gap:9px}
   .card h2 svg{width:24px; height:24px; flex:none}
   .card p{margin:0; color:var(--muted); font-size:13.5px; line-height:1.7}
@@ -116,20 +129,25 @@
   .seg button{flex:1; border:none; background:transparent; color:var(--muted); border-radius:9px; font-weight:700; font-size:14.5px; padding:9px 4px; min-height:40px}
   .seg button[aria-pressed="true"]{background:var(--teal); color:#fff; box-shadow:0 4px 12px rgba(13,122,133,.3)}
 
-  .rules{margin-top:26px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:22px; box-shadow:var(--shadow)}
-  .rules h2{margin:0 0 4px; font-size:19px; font-weight:900}
-  .rules .lead{color:var(--muted); font-size:13.5px; margin:0 0 16px; line-height:1.7}
-  .win-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
-  .win{border:1.5px solid var(--line); border-radius:15px; padding:15px; background:var(--panel2)}
+  .rules{flex:0 1 auto; min-height:0; overflow-y:auto; margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:16px 20px; box-shadow:var(--shadow)}
+  .rules summary{display:flex; align-items:center; gap:10px; cursor:pointer; list-style:none}
+  .rules summary::-webkit-details-marker{display:none}
+  .rules summary::after{content:"›"; margin-left:auto; font-size:24px; line-height:1; color:var(--muted); transition:transform .15s ease}
+  .rules[open] summary::after{transform:rotate(90deg)}
+  .rules h2{margin:0; font-size:18px; font-weight:900}
+  .rules .lead{color:var(--muted); font-size:13px; margin:8px 0 12px; line-height:1.65}
+  .win-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .win{border:1.5px solid var(--line); border-radius:15px; padding:12px 14px; background:var(--panel2)}
   .win .n{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:13px; color:var(--teal); letter-spacing:.08em}
   .win h3{margin:5px 0 6px; font-size:15.5px}
   .win p{margin:0; font-size:13px; color:var(--muted); line-height:1.7}
   .win svg{width:40px; height:40px; float:right; margin-left:8px}
-  .rules ul{margin:16px 0 0; padding-left:1.25em; color:var(--muted); font-size:13.5px; line-height:1.9}
+  .rules ul{margin:12px 0 2px; padding-left:1.25em; color:var(--muted); font-size:13px; line-height:1.8}
 
   /* ---------- search / code ---------- */
-  .center-col{max-width:560px; margin:0 auto; text-align:center; padding-top:18px}
-  .radar{position:relative; width:230px; height:230px; margin:8px auto 6px}
+  .center-col{flex:1; min-height:0; width:100%; max-width:560px; margin:0 auto; text-align:center;
+    display:flex; flex-direction:column; justify-content:center; overflow-y:auto; padding:4px 2px}
+  .radar{position:relative; width:min(220px,30dvh); aspect-ratio:1; margin:4px auto 2px; flex:none}
   .radar .ring{position:absolute; inset:0; border-radius:50%; border:2px solid var(--line)}
   .radar .ring.r2{inset:36px} .radar .ring.r3{inset:72px}
   .radar .sweep{position:absolute; inset:0; border-radius:50%;
@@ -141,20 +159,20 @@
   .radar .blip{position:absolute; width:11px; height:11px; border-radius:50%; background:var(--amber);
     box-shadow:0 0 0 0 rgba(227,154,45,.5); animation:blip 2.6s ease-out infinite}
   @keyframes blip{0%{box-shadow:0 0 0 0 rgba(227,154,45,.55); opacity:1}70%{box-shadow:0 0 0 16px rgba(227,154,45,0)}100%{opacity:.25}}
-  .search-status{font-family:"Zen Maru Gothic",sans-serif; font-size:23px; font-weight:900; margin:12px 0 6px}
-  .search-sub{color:var(--muted); font-size:14px; line-height:1.75; margin:0}
-  .search-timer{font-variant-numeric:tabular-nums; font-weight:700; color:var(--teal); font-size:15px; margin-top:10px}
-  .tip{margin:22px auto 0; max-width:440px; background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:14px 18px; font-size:13.5px; color:var(--muted); line-height:1.75; box-shadow:var(--shadow)}
+  .search-status{font-family:"Zen Maru Gothic",sans-serif; font-size:22px; font-weight:900; margin:10px 0 5px}
+  .search-sub{color:var(--muted); font-size:13.5px; line-height:1.65; margin:0}
+  .search-timer{font-variant-numeric:tabular-nums; font-weight:700; color:var(--teal); font-size:15px; margin-top:8px}
+  .tip{margin:16px auto 0; max-width:440px; background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:12px 16px; font-size:13px; color:var(--muted); line-height:1.65; box-shadow:var(--shadow)}
   .tip b{color:var(--ink)}
-  .btn-row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:22px}
+  .btn-row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px}
   .dots::after{content:""; animation:dots 1.4s steps(4) infinite}
   @keyframes dots{0%{content:""}25%{content:"・"}50%{content:"・・"}75%{content:"・・・"}}
 
-  .code-card{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:24px; box-shadow:var(--shadow); text-align:left; margin-top:16px}
-  .code-card h2{margin:0 0 8px; font-size:18px; font-weight:900}
-  .code-card p{color:var(--muted); font-size:13.5px; line-height:1.75; margin:0 0 14px}
+  .code-card{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:18px; box-shadow:var(--shadow); text-align:left; margin-top:12px}
+  .code-card h2{margin:0 0 6px; font-size:17px; font-weight:900}
+  .code-card p{color:var(--muted); font-size:13px; line-height:1.65; margin:0 0 12px}
   .my-code{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
-  .my-code .code{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:34px; font-weight:700; letter-spacing:.22em;
+  .my-code .code{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:30px; font-weight:700; letter-spacing:.22em;
     background:var(--panel2); border:1.5px dashed var(--teal); border-radius:14px; padding:8px 16px 8px 22px}
   .join-row{display:flex; gap:10px}
   .join-row .code-input{flex:1; text-transform:uppercase; letter-spacing:.2em; font-family:ui-monospace,Menlo,monospace; font-weight:700; text-align:center}
@@ -162,29 +180,35 @@
   .invite-box p{margin:0 0 12px; color:var(--ink); font-weight:700}
 
   /* ---------- game ---------- */
-  .game-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px}
-  .game-top .mode-label{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:17px}
-  .vs{color:var(--muted); font-size:13.5px; font-weight:700}
-  .turn-badge{margin-left:auto; font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:14px;
-    padding:8px 16px; border-radius:999px; background:var(--panel); border:1.5px solid var(--line)}
+  .game-top{flex:none; display:flex; align-items:center; gap:8px; flex-wrap:nowrap; margin-bottom:8px}
+  .game-top .mode-label{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:17px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  .vs{color:var(--muted); font-size:13.5px; font-weight:700; white-space:nowrap}
+  .turn-badge{margin-left:auto; flex:none; font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:14px;
+    padding:7px 15px; border-radius:999px; background:var(--panel); border:1.5px solid var(--line)}
   .turn-badge.mine{background:var(--teal); color:#fff; border-color:var(--teal)}
   .turn-badge.over{background:var(--amber); color:#3a2603; border-color:var(--amber)}
-  .icon-btn{width:42px; height:42px; border-radius:12px; border:1.5px solid var(--line); background:var(--panel);
+  .icon-btn{width:42px; height:42px; flex:none; border-radius:12px; border:1.5px solid var(--line); background:var(--panel);
     display:inline-flex; align-items:center; justify-content:center; color:var(--ink); padding:0}
   .icon-btn svg{width:21px; height:21px}
-  .status-bar{background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:13px 18px;
-    font-size:15px; font-weight:700; line-height:1.6; box-shadow:var(--shadow); margin-bottom:14px; min-height:52px;
+  .info-btn{flex:none; height:42px; border-radius:12px; border:1.5px solid var(--line); background:var(--panel);
+    display:inline-flex; align-items:center; gap:6px; color:var(--ink); padding:0 14px;
+    font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:14px}
+  .info-btn svg{width:19px; height:19px}
+  .status-bar{flex:none; background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:10px 16px;
+    font-size:14.5px; font-weight:700; line-height:1.55; box-shadow:var(--shadow); margin-bottom:10px; min-height:46px;
     display:flex; align-items:center; gap:10px}
   .status-bar .pulse{width:10px; height:10px; border-radius:50%; background:var(--teal); flex:none; animation:blip 1.6s ease-out infinite}
-  .game-layout{display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:16px; align-items:start}
-  .board-wrap{display:flex; flex-direction:column; align-items:center; gap:10px}
-  .player-strip{width:min(100%,580px); display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px}
+  .game-layout{flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; align-items:center;
+    --board-w:min(620px, calc(100dvh - 222px - var(--safe-top) - var(--safe-bottom)))}
+  .board-wrap{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:0}
+  .player-strip{width:min(100%,var(--board-w)); display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px}
   .player-strip .who{display:flex; align-items:center; gap:8px}
   .player-strip .dot{width:12px; height:12px; border-radius:50%; background:var(--unknown); flex:none}
   .player-strip.active .dot{background:var(--teal); box-shadow:0 0 0 4px rgba(13,122,133,.22)}
   .player-strip .counts{margin-left:auto; color:var(--muted); font-size:12.5px; font-weight:500; text-align:right}
   .board{
-    width:min(100%,580px); aspect-ratio:1; display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
+    width:min(100%,var(--board-w)); aspect-ratio:1; display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
     gap:5px; padding:12px; border-radius:22px; background:var(--board-frame);
     box-shadow:var(--shadow), inset 0 2px 0 rgba(255,255,255,.14);
   }
@@ -240,7 +264,7 @@
   .actions{display:flex; flex-direction:column; gap:9px}
   .actions .row{display:flex; gap:9px}
   .actions .row .btn{flex:1}
-  .log{list-style:none; margin:0; padding:0; font-size:13px; line-height:1.5; max-height:190px; overflow:auto}
+  .log{list-style:none; margin:0; padding:0; font-size:13px; line-height:1.5; max-height:min(280px,34dvh); overflow:auto}
   .log li{padding:6px 2px; border-bottom:1px dashed var(--line); color:var(--muted)}
   .log li:last-child{border-bottom:none}
   .log li b{color:var(--ink)}
@@ -249,40 +273,102 @@
 
   /* ---------- modal / toast ---------- */
   .modal-back{position:fixed; inset:0; background:rgba(6,20,28,.55); display:flex; align-items:center; justify-content:center;
-    padding:20px; z-index:50; backdrop-filter:blur(3px)}
-  .modal{background:var(--panel); border-radius:24px; padding:30px 26px 24px; max-width:400px; width:100%; text-align:center;
-    box-shadow:0 24px 60px rgba(0,0,0,.35)}
+    padding:calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+            calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    z-index:50; backdrop-filter:blur(3px)}
+  .modal{background:var(--panel); border-radius:24px; padding:26px 24px 22px; max-width:400px; width:100%; text-align:center;
+    max-height:100%; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .info-modal{max-width:430px; text-align:left; padding:20px 20px 16px}
+  .info-head{display:flex; align-items:center; gap:10px; margin-bottom:12px}
+  .info-head h2{margin:0; font-size:19px; font-weight:900}
+  .info-head .icon-btn{margin-left:auto; width:38px; height:38px}
+  .info-modal .panel{border:none; box-shadow:none; padding:0; background:transparent}
+  .info-modal .panel + .panel{margin-top:16px; border-top:1px dashed var(--line); padding-top:14px}
+  .info-modal .coord-note{margin:14px 0 2px; line-height:1.65}
   .modal .big-ghost{width:104px; height:104px; margin:0 auto 6px}
   .modal h2{margin:4px 0 8px; font-size:27px; font-weight:900}
   .modal p{margin:0 0 20px; color:var(--muted); line-height:1.75; font-size:14.5px}
   .modal .btn-row{margin-top:0}
   .toast{position:fixed; left:50%; transform:translateX(-50%) translateY(16px); z-index:60;
-    bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    bottom:calc(18px + var(--safe-bottom));
     background:var(--ink); color:var(--bg); font-weight:700; font-size:14px;
     padding:12px 20px; border-radius:999px; box-shadow:0 12px 30px rgba(0,0,0,.3);
     opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease; max-width:min(92vw,520px); text-align:center}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
 
   @media (max-width:920px){
-    .modes{grid-template-columns:1fr}
-    .game-layout{grid-template-columns:1fr}
-    .side{max-width:580px; width:100%; margin:0 auto}
+    .modes{grid-template-columns:1fr 1fr}
+    .card.online{grid-column:1 / -1}
+    .game-layout{grid-template-columns:minmax(0,1fr) 262px; gap:12px}
   }
   @media (max-width:640px){
-    .app{padding:14px 12px 40px}
-    .hero{grid-template-columns:1fr; text-align:left; padding-top:6px}
-    .hero-ghosts{order:-1; justify-content:flex-start; padding-left:6px}
-    .hero-ghosts svg{width:64px} .hero-ghosts .mid{width:82px; margin-bottom:10px}
+    .app{padding:calc(10px + var(--safe-top)) calc(12px + var(--safe-right))
+                 calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left))}
+    .hero{grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:0 2px}
+    .hero h1{font-size:21px; margin-bottom:5px}
+    .hero p{font-size:12px; line-height:1.6}
+    .hero-ghosts{justify-content:flex-end}
+    .hero-ghosts svg{width:34px} .hero-ghosts .mid{width:43px; margin-bottom:8px}
+    .modes{gap:10px; margin-top:12px}
+    .card{padding:13px; gap:8px; border-radius:16px}
+    .card h2{font-size:16px; gap:7px}
+    .card h2 svg{width:20px; height:20px}
+    .card p{font-size:12px; line-height:1.55}
+    .card:not(.online) p{display:none}
+    .name-row input{min-height:44px; padding:9px 12px}
+    .btn{padding:11px 16px; font-size:15px}
+    .card .btn{padding:11px 8px; font-size:14.5px; white-space:nowrap}
+    .seg button{font-size:12px; padding:7px 1px; min-height:38px; white-space:nowrap}
+    .rules{margin-top:10px; padding:13px 16px; border-radius:16px}
+    .rules h2{font-size:16px}
     .win-grid{grid-template-columns:1fr}
+    .radar{width:min(190px,26dvh)}
+    .search-status{font-size:20px}
+    .code-card{padding:15px; margin-top:10px}
+    .my-code .code{font-size:26px}
+    .join-row{flex-direction:column}
+    .join-row .btn{width:100%}
+
+    .game-top{gap:6px; margin-bottom:7px}
+    .game-top .mode-label{font-size:13.5px}
+    .game-top .vs{display:none}
+    .turn-badge{padding:6px 9px; font-size:12px}
+    .icon-btn{width:36px; height:38px; border-radius:11px}
+    .info-btn{height:38px; padding:0 9px; font-size:13px; border-radius:11px}
+    .status-bar{padding:9px 13px; font-size:13.5px; min-height:42px; margin-bottom:8px; border-radius:13px}
+    .game-layout{display:flex; flex-direction:column; gap:9px;
+      --board-w:min(620px, calc(100dvh - 398px - var(--safe-top) - var(--safe-bottom)))}
+    .board-wrap{flex:1; width:100%; gap:6px}
+    .player-strip{font-size:13px}
+    .player-strip .counts{font-size:11.5px}
+    .coord-note{display:none}
+    .info-modal .coord-note{display:block}
     .board{gap:4px; padding:8px; border-radius:18px}
     .cell{border-radius:9px}
     .cell.exit-mine::before,.cell.exit-opp::before{font-size:9px; top:2px}
-    .turn-badge{margin-left:auto; padding:7px 12px; font-size:13px}
-    .game-top{gap:7px}
-    .game-top .mode-label{font-size:15px}
-    .game-top .vs{display:none}
-    .join-row{flex-direction:column}
-    .join-row .btn{width:100%}
+    .side{flex:none; width:100%; max-width:580px; margin:0 auto; gap:10px}
+    .panel{padding:13px 14px; border-radius:16px}
+    .panel h3{font-size:14.5px; margin-bottom:6px}
+    .panel p{font-size:12.5px; line-height:1.6}
+    .preset-row{margin:9px 0; gap:6px}
+    .chip{padding:7px 12px; font-size:13px; min-height:38px}
+  }
+  /* 縦が短い画面では説明文を畳んで1画面に収める */
+  @media (max-width:640px) and (max-height:720px){
+    .hero p, .card.online p, .fine, #setup-panel p{display:none}
+    .hero-ghosts svg{width:28px} .hero-ghosts .mid{width:36px}
+  }
+  /* 横向きスマホ：盤と操作を左右に並べる */
+  @media (max-height:500px){
+    .hero p, .hero-ghosts{display:none}
+    .modes{grid-template-columns:1.35fr 1fr 1fr}
+    .card.online{grid-column:auto}
+    .game-layout{display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:12px;
+      --board-w:min(620px, calc(100dvh - 158px - var(--safe-top) - var(--safe-bottom)))}
+    .side{max-height:100%; overflow-y:auto}
+    .coord-note{display:none}
+    .info-modal .coord-note{display:block}
+    .status-bar{min-height:38px; padding:7px 13px}
   }
   @media (prefers-reduced-motion: reduce){
     .bob,.bob2,.bob3,.radar .sweep,.radar .blip,.status-bar .pulse,.dots::after{animation:none}
@@ -349,8 +435,8 @@
       </div>
     </div>
 
-    <div class="rules">
-      <h2>勝ち方は3つ</h2>
+    <details class="rules" id="rules-box" open>
+      <summary><h2>勝ち方は3つ</h2></summary>
       <p class="lead">青（良いオバケ）4体と赤（悪いオバケ）4体を、相手に見えないよう自由に並べてスタート。オバケは縦横に1マスずつ動けます。</p>
       <div class="win-grid">
         <div class="win">
@@ -377,7 +463,7 @@
         <li>自分のオバケ同士は重なれません。相手のオバケのマスへ動くと捕まえます。</li>
         <li>出口は相手側の左右の角。青いオバケが出口マスにいる時だけ脱出できます。</li>
       </ul>
-    </div>
+    </details>
   </section>
 
   <!-- ===== マッチング検索中 ===== -->
@@ -448,6 +534,10 @@
       <span class="mode-label" id="game-mode-label">対戦</span>
       <span class="vs" id="game-vs"></span>
       <span class="turn-badge" id="turn-badge">準備中</span>
+      <button class="info-btn" id="btn-info" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg>
+        状況
+      </button>
       <button class="icon-btn" id="btn-sound" type="button" aria-label="効果音のオン・オフ"></button>
       <button class="icon-btn" id="btn-home" type="button" aria-label="ホームに戻る">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg>
@@ -485,19 +575,6 @@
           </div>
         </div>
 
-        <div class="panel" id="play-panel" hidden>
-          <h3>捕まえたオバケ</h3>
-          <div class="tray">
-            <span class="tray-label">あなたが<br />捕まえた</span>
-            <span class="minis" id="tray-by-me"></span>
-          </div>
-          <div class="tray">
-            <span class="tray-label">相手が<br />捕まえた</span>
-            <span class="minis" id="tray-by-opp"></span>
-          </div>
-          <div class="legend" style="margin-top:12px" id="legend"></div>
-        </div>
-
         <div class="warn-box" id="disconnect-box" hidden>
           <p id="disconnect-text">相手の接続が切れているようです。</p>
           <div class="actions">
@@ -522,10 +599,6 @@
           </div>
         </div>
 
-        <div class="panel" id="log-panel" hidden>
-          <h3>対戦の記録</h3>
-          <ol class="log" id="log-list"></ol>
-        </div>
       </div>
     </div>
   </section>
@@ -541,6 +614,34 @@
       <button class="btn btn-ghost" id="btn-modal-close" type="button">盤面を見る</button>
       <button class="btn btn-ghost" id="btn-modal-home" type="button">ホームへ</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-back" id="info-modal" hidden>
+  <div class="modal info-modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
+    <div class="info-head">
+      <h2 id="info-title">状況確認</h2>
+      <button class="icon-btn" id="btn-info-close" type="button" aria-label="閉じる">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="panel" id="play-panel">
+      <h3>捕まえたオバケ</h3>
+      <div class="tray">
+        <span class="tray-label">あなたが<br />捕まえた</span>
+        <span class="minis" id="tray-by-me"></span>
+      </div>
+      <div class="tray">
+        <span class="tray-label">相手が<br />捕まえた</span>
+        <span class="minis" id="tray-by-opp"></span>
+      </div>
+      <div class="legend" style="margin-top:12px" id="legend"></div>
+    </div>
+    <div class="panel" id="log-panel">
+      <h3>対戦の記録</h3>
+      <ol class="log" id="log-list"></ol>
+    </div>
+    <p class="coord-note">自分のオバケは金色の台座つき。相手のオバケの色は捕まえるまで分かりません。</p>
   </div>
 </div>
 
@@ -720,7 +821,9 @@ function addLog(html){
 }
 function renderLog(){
   var el = $("log-list");
-  el.innerHTML = G.log.slice(-14).map(function(s){ return "<li>" + s + "</li>"; }).join("");
+  el.innerHTML = G.log.length
+    ? G.log.slice(-14).map(function(s){ return "<li>" + s + "</li>"; }).join("")
+    : "<li>まだ記録はありません</li>";
   el.scrollTop = el.scrollHeight;
 }
 
@@ -812,9 +915,7 @@ function trayHTML(ghosts){
 function renderPanels(){
   var inSetup = (G.phase === "setup" || G.phase === "waiting");
   $("setup-panel").hidden = !inSetup;
-  $("play-panel").hidden = inSetup;
   $("action-panel").hidden = inSetup;
-  $("log-panel").hidden = inSetup && G.log.length === 0;
   $("btn-start-game").disabled = G.phase !== "setup";
   $("btn-start-game").textContent = G.phase === "waiting"
     ? "相手の配置を待っています…"
@@ -911,6 +1012,7 @@ function resetMatchState(){
   G.disconnectWarned = false;
   $("disconnect-box").hidden = true;
   $("result-modal").hidden = true;
+  $("info-modal").hidden = true;
   renderLog();
 }
 function beginSetup(){
@@ -918,7 +1020,9 @@ function beginSetup(){
   G.phase = "setup";
   $("game-mode-label").textContent =
     G.mode === "cpu" ? "CPU戦（" + DIFF_LABEL[G.difficulty] + "）"
-    : G.mode === "code" ? "コードで対戦" : "オンライン・マッチング";
+    : G.mode === "code" ? "コードで対戦"
+    : (window.matchMedia && window.matchMedia("(max-width: 640px)").matches
+        ? "オンライン対戦" : "オンライン・マッチング");
   $("game-vs").textContent = "vs " + (G.oppName || "相手");
   showView("game");
   render();
@@ -1904,6 +2008,17 @@ function twoStep(btn, label, action){
   }
 }
 function init(){
+  /* スマホではルールを畳んで1画面に収める（タップで開ける） */
+  if(window.matchMedia && window.matchMedia("(max-width: 640px)").matches)
+    $("rules-box").open = false;
+  $("btn-info").addEventListener("click", function(){
+    renderPanels(); renderLog();
+    $("info-modal").hidden = false;
+  });
+  $("btn-info-close").addEventListener("click", function(){ $("info-modal").hidden = true; });
+  $("info-modal").addEventListener("click", function(e){
+    if(e.target === $("info-modal")) $("info-modal").hidden = true;
+  });
   $("btn-sound").innerHTML = soundIcon();
   $("btn-sound").addEventListener("click", function(){
     G.soundOn = !G.soundOn;
